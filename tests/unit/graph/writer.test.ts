@@ -80,6 +80,9 @@ describe("writeMtgxBytes", () => {
     const expected: Record<string, string> = {
       "maltego.IPv4Address": "ipv4-address",
       "maltego.IPv6Address": "ipv6-address",
+      "maltego.DNSName": "fqdn",
+      "maltego.MXRecord": "fqdn",
+      "maltego.NSRecord": "fqdn",
       "maltego.Domain": "fqdn",
       "maltego.URL": "url",
       "maltego.Hash": "properties.hash",
@@ -95,6 +98,9 @@ describe("writeMtgxBytes", () => {
     const values: Record<string, string> = {
       "maltego.IPv4Address": "203.0.113.10",
       "maltego.IPv6Address": "2001:db8::1",
+      "maltego.DNSName": "dns.example.com",
+      "maltego.MXRecord": "mail.example.com",
+      "maltego.NSRecord": "ns1.example.com",
       "maltego.Domain": "example.com",
       "maltego.URL": "https://example.com/",
       "maltego.Hash": "d41d8cd98f00b204e9800998ecf8427e",

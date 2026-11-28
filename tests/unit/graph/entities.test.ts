@@ -6,6 +6,9 @@ describe("validateEntityType", () => {
     expect(validateEntityType("maltego.IPv4Address")).toEqual({ ok: true });
     expect(validateEntityType("maltego.Domain")).toEqual({ ok: true });
     expect(validateEntityType("maltego.Phrase")).toEqual({ ok: true });
+    expect(validateEntityType("maltego.DNSName")).toEqual({ ok: true });
+    expect(validateEntityType("maltego.MXRecord")).toEqual({ ok: true });
+    expect(validateEntityType("maltego.NSRecord")).toEqual({ ok: true });
   });
 
   it("accepts bare type names (auto-prefixed)", () => {
@@ -24,6 +27,9 @@ describe("validateEntityType", () => {
   it("registry includes expected types", () => {
     expect(ENTITY_TYPES).toContain("maltego.IPv4Address");
     expect(ENTITY_TYPES).toContain("maltego.IPv6Address");
+    expect(ENTITY_TYPES).toContain("maltego.DNSName");
+    expect(ENTITY_TYPES).toContain("maltego.MXRecord");
+    expect(ENTITY_TYPES).toContain("maltego.NSRecord");
     expect(ENTITY_TYPES).toContain("maltego.Domain");
     expect(ENTITY_TYPES).toContain("maltego.URL");
     expect(ENTITY_TYPES).toContain("maltego.Hash");

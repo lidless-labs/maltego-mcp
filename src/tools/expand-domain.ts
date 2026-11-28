@@ -30,12 +30,24 @@ export function createExpandDomainTool(deps: ToolDeps) {
   return {
     name: "maltego_expand_domain",
     label: "maltego: expand domain",
-    description: "Build a .mtgx graph around a domain (whois + DNS + ASN per A and AAAA record).",
+    description: "Build a .mtgx graph around a domain (whois + DNS A, AAAA, MX, NS, and TXT records + ASN lookups).",
     parameters: Schema,
     execute: async (_id: string, raw: Record<string, unknown>) => {
       const input = raw as Input;
       const g = deps.registry.create(`expand-domain-${input.domain}`);
       const dE = g.addEntity({ type: "Domain", value: input.domain, properties: {} });
+      const linkedNameservers = new Set<string>();
+      const linkedMailExchanges = new Set<string>();
+      const linkedTxtRecords = new Set<string>();
+      const addNameserver = (name: string) => {
+        const value = name.trim().toLowerCase().replace(/\.$/, "");
+        if (!value) return;
+        const nsE = g.ensureEntity({ type: "NSRecord", value, properties: {} });
+        if (!linkedNameservers.has(value)) {
+          g.addLink({ from: dE.id, to: nsE.id, label: "uses NS", properties: {} });
+          linkedNameservers.add(value);
+        }
+      };
 
       const [whois, dns] = await Promise.all([
         whoisLookup(input.domain, deps.config.lookupTimeoutMs),
@@ -53,12 +65,12 @@ export function createExpandDomainTool(deps: ToolDeps) {
           g.addLink({ from: dE.id, to: rE.id, label: "registered via", properties: {} });
         }
         for (const ns of w.nameservers) {
-          const nsE = g.ensureEntity({ type: "Domain", value: ns.toLowerCase(), properties: { role: "nameserver" } });
-          g.addLink({ from: dE.id, to: nsE.id, label: "uses NS", properties: {} });
+          addNameserver(ns);
         }
       }
 
       if (dns.ok) {
+        for (const ns of dns.data.ns) addNameserver(ns);
         for (const [addresses, type, label] of [
           [dns.data.a, "IPv4Address", "A record"],
           [dns.data.aaaa, "IPv6Address", "AAAA record"],
@@ -76,6 +88,25 @@ export function createExpandDomainTool(deps: ToolDeps) {
               g.addLink({ from: ipE.id, to: asE.id, label: "AS", properties: {} });
             }
           }
+        }
+        for (const mx of dns.data.mx) {
+          const value = mx.exchange.trim().toLowerCase().replace(/\.$/, "");
+          if (!value || linkedMailExchanges.has(value)) continue;
+          const mxE = g.ensureEntity({
+            type: "MXRecord",
+            value,
+            properties: { "mxrecord.priority": String(mx.priority) },
+          });
+          g.addLink({ from: dE.id, to: mxE.id, label: "MX record", properties: {} });
+          linkedMailExchanges.add(value);
+        }
+        for (const txt of dns.data.txt) {
+          if (linkedTxtRecords.size >= 10) break;
+          const value = txt.slice(0, 200);
+          if (!value || linkedTxtRecords.has(value)) continue;
+          const txtE = g.ensureEntity({ type: "Phrase", value, properties: {} });
+          g.addLink({ from: dE.id, to: txtE.id, label: "TXT record", properties: {} });
+          linkedTxtRecords.add(value);
         }
       }
 
