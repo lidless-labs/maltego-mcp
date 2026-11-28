@@ -5,7 +5,7 @@ import { confineToOutputDir } from "./src/server/paths.js";
 import { whoisLookup } from "./src/lookups/whois.js";
 import { dnsLookup } from "./src/lookups/dns.js";
 import { asnLookup } from "./src/lookups/asn.js";
-import { crtshLookup } from "./src/lookups/crtsh.js";
+import { crtshLookup, DEFAULT_LIMIT, MAX_LIMIT } from "./src/lookups/crtsh.js";
 import { readMtgxFile } from "./src/graph/reader.js";
 import type { Graph } from "./src/graph/graph.js";
 import type { LookupOutcome } from "./src/types.js";
@@ -20,7 +20,7 @@ export type Parsed =
   | { kind: "whois"; json: boolean; domain: string }
   | { kind: "dns"; json: boolean; domain: string }
   | { kind: "asn"; json: boolean; ip: string }
-  | { kind: "crtsh"; json: boolean; domain: string }
+  | { kind: "crtsh"; json: boolean; domain: string; limit: number }
   | { kind: "inspect"; json: boolean; path: string };
 
 export const HELP = `maltegoctl - read-only OSINT lookup + .mtgx inspect CLI for maltego-mcp
@@ -33,6 +33,7 @@ OSINT lookups (read-only, network):
   dns <domain>       A / AAAA / MX / NS / TXT records
   asn <ip>           ASN, prefix, country, registry, org (Team Cymru)
   crtsh <domain>     Certificate Transparency entries via crt.sh
+    --limit <1..1000> Maximum certificates to return (default ${DEFAULT_LIMIT})
 
 Graph inspect (read-only, local file):
   inspect <path>     Parse an existing .mtgx and report its entities + links
@@ -59,6 +60,19 @@ function takeFlag(args: string[], name: string): boolean {
 
 function ensureNoExtra(args: string[]): void {
   if (args.length) throw new UsageError(`Unexpected arguments: ${args.join(" ")}`);
+}
+
+function takeLimit(args: string[]): number {
+  const index = args.indexOf("--limit");
+  if (index === -1) return DEFAULT_LIMIT;
+  const option = args.splice(index, 2);
+  const raw = option[1];
+  if (!raw || !/^\d+$/.test(raw)) throw new UsageError("--limit requires an integer from 1 to 1000");
+  const limit = Number(raw);
+  if (!Number.isSafeInteger(limit) || limit < 1 || limit > MAX_LIMIT) {
+    throw new UsageError("--limit requires an integer from 1 to 1000");
+  }
+  return limit;
 }
 
 // Pull the single required positional for a lookup/inspect command.
@@ -91,8 +105,10 @@ export function parseArgs(argv: string[]): Parsed {
       return { kind: "dns", json, domain: requirePositional(args, "dns", "domain") };
     case "asn":
       return { kind: "asn", json, ip: requirePositional(args, "asn", "ip") };
-    case "crtsh":
-      return { kind: "crtsh", json, domain: requirePositional(args, "crtsh", "domain") };
+    case "crtsh": {
+      const limit = takeLimit(args);
+      return { kind: "crtsh", json, domain: requirePositional(args, "crtsh", "domain"), limit };
+    }
     case "inspect":
       return { kind: "inspect", json, path: requirePositional(args, "inspect", "path") };
     default:
@@ -143,7 +159,10 @@ function renderAsn(d: import("./src/lookups/asn.js").AsnData): string {
 
 function renderCrtsh(d: import("./src/lookups/crtsh.js").CrtshData): string {
   if (d.certs.length === 0) return `No certificate transparency entries for ${d.domain}.`;
-  const lines = [`${d.domain}: ${d.certs.length} certificate(s)`];
+  const heading = d.truncated
+    ? `${d.domain}: showing ${d.certs.length} of ${d.total} certificate(s)`
+    : `${d.domain}: ${d.certs.length} certificate(s)`;
+  const lines = [heading];
   for (const c of d.certs) {
     lines.push("");
     lines.push(`  ${c.commonName}  (id ${c.id})`);
@@ -208,7 +227,7 @@ export interface CliDeps {
   whois: (domain: string, timeoutMs: number) => Promise<LookupOutcome<import("./src/lookups/whois.js").WhoisData>>;
   dns: (domain: string, timeoutMs: number) => Promise<LookupOutcome<import("./src/lookups/dns.js").DnsData>>;
   asn: (ip: string, timeoutMs: number) => Promise<LookupOutcome<import("./src/lookups/asn.js").AsnData>>;
-  crtsh: (domain: string, timeoutMs: number) => Promise<LookupOutcome<import("./src/lookups/crtsh.js").CrtshData>>;
+  crtsh: (domain: string, timeoutMs: number, limit: number) => Promise<LookupOutcome<import("./src/lookups/crtsh.js").CrtshData>>;
   readGraph: (path: string) => Promise<Graph>;
   serve: () => Promise<void>;
 }
@@ -259,7 +278,7 @@ export async function run(argv: string[], deps: CliDeps): Promise<number> {
         return 0;
       }
       case "crtsh": {
-        const d = unwrap(await deps.crtsh(parsed.domain, deps.config.lookupTimeoutMs));
+        const d = unwrap(await deps.crtsh(parsed.domain, deps.config.lookupTimeoutMs, parsed.limit));
         emit(d, () => renderCrtsh(d), parsed.json);
         return 0;
       }

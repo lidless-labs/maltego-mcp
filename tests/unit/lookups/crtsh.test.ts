@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
+import { MAX_LIMIT } from "../../../src/lookups/crtsh.js";
 import { MockAgent, setGlobalDispatcher, getGlobalDispatcher, Dispatcher, errors } from "undici";
 import { crtshLookup } from "../../../src/lookups/crtsh.js";
 
@@ -302,6 +303,53 @@ describe("crtshLookup", () => {
     });
   });
 
+  it("skips rows missing required fields while preserving valid rows", async () => {
+    const rows = [
+      { id: 1, common_name: "valid.example.com", issuer_name: "Issuer", name_value: "valid.example.com", not_before: "", not_after: "", serial_number: "1", entry_timestamp: "2025-01-01T00:00:00" },
+      { id: 2, common_name: "missing-time.example.com", issuer_name: "Issuer", name_value: "missing-time.example.com", not_before: "", not_after: "", serial_number: "2", entry_timestamp: null },
+      { id: 3, common_name: "missing-names.example.com", issuer_name: "Issuer", name_value: null, not_before: "", not_after: "", serial_number: "3", entry_timestamp: "2025-01-02T00:00:00" },
+      { common_name: "missing-id.example.com", issuer_name: "Issuer", name_value: "missing-id.example.com", not_before: "", not_after: "", serial_number: "4", entry_timestamp: "2025-01-03T00:00:00" },
+    ];
+    mockAgent
+      .get("https://crt.sh")
+      .intercept({ path: "/?q=example.com&output=json" })
+      .reply(200, JSON.stringify(rows));
+
+    const result = await crtshLookup("example.com");
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.data.total).toBe(1);
+      expect(result.data.certs.map(({ id }) => id)).toEqual([1]);
+    }
+  });
+
+  it("rejects a response whose content-length exceeds the body cap", async () => {
+    mockAgent
+      .get("https://crt.sh")
+      .intercept({ path: "/?q=example.com&output=json" })
+      .reply(200, "[]", { headers: { "content-length": String(10 * 1024 * 1024 + 1) } });
+
+    await expect(crtshLookup("example.com")).resolves.toEqual({
+      ok: false,
+      error: "crt.sh response exceeded size limit",
+      retriable: true,
+    });
+  });
+
+  it("enforces the body cap while streaming even when content-length is small", async () => {
+    const oversizedBody = Buffer.alloc(10 * 1024 * 1024 + 1, 32);
+    mockAgent
+      .get("https://crt.sh")
+      .intercept({ path: "/?q=example.com&output=json" })
+      .reply(200, oversizedBody, { headers: { "content-type": "application/json", "content-length": "1" } });
+
+    await expect(crtshLookup("example.com")).resolves.toEqual({
+      ok: false,
+      error: "crt.sh response exceeded size limit",
+      retriable: true,
+    });
+  });
+
   it("deduplicates certificate ids and keeps the newest entry", async () => {
     const rows = [
       { id: 1, common_name: "old.example.com", issuer_name: "Issuer", name_value: "old.example.com", not_before: "", not_after: "", serial_number: "1", entry_timestamp: "2024-01-01T00:00:00" },
@@ -370,5 +418,41 @@ describe("crtshLookup", () => {
       expect(result.data.total).toBe(5);
       expect(result.data.truncated).toBe(true);
     }
+  });
+
+  it("clamps limits above the supported maximum", async () => {
+    const rows = Array.from({ length: MAX_LIMIT + 5 }, (_, index) => ({
+      id: index + 1, common_name: `host-${index + 1}.example.com`, issuer_name: "Issuer",
+      name_value: `host-${index + 1}.example.com`, not_before: "", not_after: "",
+      serial_number: String(index + 1), entry_timestamp: `2025-01-01T00:${String(index % 60).padStart(2, "0")}:00`,
+    }));
+    mockAgent
+      .get("https://crt.sh")
+      .intercept({ path: "/?q=example.com&output=json" })
+      .reply(200, JSON.stringify(rows));
+
+    const result = await crtshLookup("example.com", 30_000, 2000);
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.data.certs).toHaveLength(MAX_LIMIT);
+      expect(result.data.total).toBe(MAX_LIMIT + 5);
+      expect(result.data.truncated).toBe(true);
+    }
+  });
+
+  it("uses the default when the requested limit is NaN", async () => {
+    const rows = Array.from({ length: 201 }, (_, index) => ({
+      id: index + 1, common_name: `host-${index + 1}.example.com`, issuer_name: "Issuer",
+      name_value: `host-${index + 1}.example.com`, not_before: "", not_after: "",
+      serial_number: String(index + 1), entry_timestamp: "2025-01-01T00:00:00",
+    }));
+    mockAgent
+      .get("https://crt.sh")
+      .intercept({ path: "/?q=example.com&output=json" })
+      .reply(200, JSON.stringify(rows));
+
+    const result = await crtshLookup("example.com", 30_000, Number.NaN);
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.data.certs).toHaveLength(200);
   });
 });

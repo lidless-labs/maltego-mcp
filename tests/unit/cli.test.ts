@@ -34,7 +34,8 @@ describe("parseArgs", () => {
     expect(parseArgs(["whois", "example.com"])).toEqual({ kind: "whois", json: false, domain: "example.com" });
     expect(parseArgs(["dns", "example.com", "--json"])).toEqual({ kind: "dns", json: true, domain: "example.com" });
     expect(parseArgs(["asn", "192.0.2.10"])).toEqual({ kind: "asn", json: false, ip: "192.0.2.10" });
-    expect(parseArgs(["crtsh", "example.com"])).toEqual({ kind: "crtsh", json: false, domain: "example.com" });
+    expect(parseArgs(["crtsh", "example.com"])).toEqual({ kind: "crtsh", json: false, domain: "example.com", limit: 200 });
+    expect(parseArgs(["crtsh", "example.com", "--limit", "15"])).toEqual({ kind: "crtsh", json: false, domain: "example.com", limit: 15 });
     expect(parseArgs(["inspect", "graph.mtgx"])).toEqual({ kind: "inspect", json: false, path: "graph.mtgx" });
   });
 
@@ -54,6 +55,8 @@ describe("parseArgs", () => {
     expect(() => parseArgs(["whois", "example.com", "extra"])).toThrow(UsageError);
     expect(() => parseArgs(["mcp", "extra"])).toThrow(UsageError);
     expect(() => parseArgs(["whois", "--json"])).toThrow(UsageError);
+    expect(() => parseArgs(["crtsh", "example.com", "--limit", "0"])).toThrow(UsageError);
+    expect(() => parseArgs(["crtsh", "example.com", "--limit"])).toThrow(UsageError);
   });
 });
 
@@ -80,11 +83,24 @@ describe("run", () => {
   });
 
   it("passes the configured timeout to crtsh", async () => {
-    const crtsh = vi.fn().mockResolvedValue(ok({ domain: "example.com", certs: [] }));
+    const crtsh = vi.fn().mockResolvedValue(ok({ domain: "example.com", certs: [], total: 0, truncated: false }));
     const { out, deps } = capture({ crtsh });
     expect(await run(["crtsh", "example.com"], deps)).toBe(0);
-    expect(crtsh).toHaveBeenCalledWith("example.com", 30_000);
+    expect(crtsh).toHaveBeenCalledWith("example.com", 30_000, 200);
     expect(out.join("\n")).toContain("No certificate transparency entries");
+  });
+
+  it("passes the crtsh limit and reports truncated results", async () => {
+    const crtsh = vi.fn().mockResolvedValue(ok({
+      domain: "example.com",
+      certs: [{ id: 1, commonName: "www.example.com", issuer: "Issuer", sans: [], notBefore: "", notAfter: "", serialNumber: "1", entryTimestamp: "2025-01-01" }],
+      total: 25,
+      truncated: true,
+    }));
+    const { out, deps } = capture({ crtsh });
+    expect(await run(["crtsh", "example.com", "--limit", "1"], deps)).toBe(0);
+    expect(crtsh).toHaveBeenCalledWith("example.com", 30_000, 1);
+    expect(out.join("\n")).toContain("example.com: showing 1 of 25 certificate(s)");
   });
 
   it("renders asn data", async () => {

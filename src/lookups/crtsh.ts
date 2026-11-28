@@ -19,13 +19,14 @@ export interface CrtshData {
   truncated: boolean;
 }
 
-const DEFAULT_LIMIT = 200;
-const MAX_LIMIT = 1000;
+export const DEFAULT_LIMIT = 200;
+export const MAX_LIMIT = 1000;
+const MAX_RESPONSE_BYTES = 10 * 1024 * 1024;
 
 export async function crtshLookup(
   domain: string,
   timeoutMs: number = 30_000,
-  requestedLimit: number = DEFAULT_LIMIT,
+  requestedLimit?: number,
 ): Promise<LookupOutcome<CrtshData>> {
   const url = `https://crt.sh/?q=${encodeURIComponent(domain)}&output=json`;
   let res;
@@ -57,9 +58,24 @@ export async function crtshLookup(
     };
   }
 
+  const contentLength = Number(res.headers["content-length"]);
+  if (Number.isFinite(contentLength) && contentLength > MAX_RESPONSE_BYTES) {
+    return { ok: false, error: "crt.sh response exceeded size limit", retriable: true };
+  }
+
   let rows: unknown;
   try {
-    rows = await res.body.json();
+    const chunks: Buffer[] = [];
+    let responseBytes = 0;
+    for await (const chunk of res.body) {
+      const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+      responseBytes += buffer.byteLength;
+      if (responseBytes > MAX_RESPONSE_BYTES) {
+        return { ok: false, error: "crt.sh response exceeded size limit", retriable: true };
+      }
+      chunks.push(buffer);
+    }
+    rows = JSON.parse(Buffer.concat(chunks, responseBytes).toString("utf8")) as unknown;
   } catch {
     return { ok: false, error: "crt.sh returned invalid JSON", retriable: true };
   }
@@ -67,7 +83,7 @@ export async function crtshLookup(
     return { ok: false, error: "crt.sh returned an invalid response", retriable: true };
   }
 
-  const certRows = rows as Array<{
+  const certRows = (rows as unknown[]).filter((row): row is {
     id: number;
     common_name: string;
     issuer_name: string;
@@ -76,9 +92,14 @@ export async function crtshLookup(
     not_after: string;
     serial_number: string;
     entry_timestamp: string;
-  }>;
+  } => {
+    if (row === null || typeof row !== "object") return false;
+    const cert = row as Record<string, unknown>;
+    return cert.id !== undefined && cert.id !== null &&
+      typeof cert.entry_timestamp === "string" && typeof cert.name_value === "string";
+  });
 
-  const sortedRows = [...certRows].sort((a, b) => b.entry_timestamp.localeCompare(a.entry_timestamp));
+  const sortedRows = [...certRows].sort((a, b) => Date.parse(b.entry_timestamp) - Date.parse(a.entry_timestamp));
   const seenIds = new Set<number>();
   const uniqueRows = sortedRows.filter((row) => {
     if (seenIds.has(row.id)) return false;
@@ -86,7 +107,10 @@ export async function crtshLookup(
     return true;
   });
   const total = uniqueRows.length;
-  const limit = Math.max(1, Math.min(MAX_LIMIT, Math.floor(requestedLimit) || DEFAULT_LIMIT));
+  const requested = requestedLimit === undefined || Number.isNaN(requestedLimit)
+    ? DEFAULT_LIMIT
+    : Math.floor(requestedLimit);
+  const limit = Math.max(1, Math.min(MAX_LIMIT, requested));
   const selectedRows = uniqueRows.slice(0, limit);
 
   return {
