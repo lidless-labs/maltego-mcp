@@ -19,7 +19,7 @@ export function createAsnTool(deps: ToolDeps) {
   return {
     name: "maltego_asn",
     label: "maltego: asn",
-    description: "Look up ASN, netblock, country, and org for an IP via Team Cymru.",
+    description: "Look up ASN, netblock, country, and org for an IPv4 or IPv6 address via Team Cymru.",
     parameters: Schema,
     execute: async (_id: string, raw: Record<string, unknown>) => {
       const input = raw as Input;

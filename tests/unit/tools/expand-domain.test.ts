@@ -2,17 +2,18 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { tmpdir } from "node:os";
 import { mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
+import { readMtgxFile } from "../../../src/graph/reader.js";
 import { GraphRegistry } from "../../../src/server/registry.js";
 import { resolveConfig } from "../../../src/config.js";
 
 vi.mock("../../../src/lookups/whois.js", () => ({
-  whoisLookup: vi.fn().mockResolvedValue({ ok: true, data: { domain: "a.com", raw: "", registrar: "X", nameservers: ["ns1.a.com"] } }),
+  whoisLookup: vi.fn().mockResolvedValue({ ok: true, data: { domain: "example.com", raw: "", registrar: "X", nameservers: ["ns1.example.com"] } }),
 }));
 vi.mock("../../../src/lookups/dns.js", () => ({
-  dnsLookup: vi.fn().mockResolvedValue({ ok: true, data: { domain: "a.com", a: ["1.2.3.4"], aaaa: [], mx: [], ns: [], txt: [] } }),
+  dnsLookup: vi.fn().mockResolvedValue({ ok: true, data: { domain: "example.com", a: ["192.0.2.1"], aaaa: ["2001:db8::1"], mx: [], ns: [], txt: [] } }),
 }));
 vi.mock("../../../src/lookups/asn.js", () => ({
-  asnLookup: vi.fn().mockResolvedValue({ ok: true, data: { ip: "1.2.3.4", asn: 64512, prefix: "1.2.3.0/24", country: "US", registry: "arin", allocated: "2020-01-01", organization: "ACME" } }),
+  asnLookup: vi.fn().mockResolvedValue({ ok: true, data: { ip: "192.0.2.1", asn: 64496, prefix: "192.0.2.0/24", country: "ZZ", registry: "TEST", allocated: "2020-01-01", organization: "TEST" } }),
 }));
 
 import { createExpandDomainTool } from "../../../src/tools/expand-domain.js";
@@ -30,11 +31,25 @@ describe("expand-domain tool", () => {
       registry: new GraphRegistry(),
       config: resolveConfig({ pluginConfig: { outputDir: tmp, lookupTimeoutMs: 7777 } }),
     });
-    const res = await tool.execute("t", { domain: "a.com", outputPath: join(tmp, "d.mtgx") });
+    const res = await tool.execute("t", { domain: "example.com", outputPath: join(tmp, "d.mtgx") });
     expect(res.details.entityCount).toBeGreaterThan(2);
     expect(res.details.linkCount).toBeGreaterThan(0);
-    expect(vi.mocked(whoisLookup)).toHaveBeenCalledWith("a.com", 7777);
-    expect(vi.mocked(dnsLookup)).toHaveBeenCalledWith("a.com", 7777);
-    expect(vi.mocked(asnLookup)).toHaveBeenCalledWith("1.2.3.4", 7777);
+    expect(vi.mocked(whoisLookup)).toHaveBeenCalledWith("example.com", 7777);
+    expect(vi.mocked(dnsLookup)).toHaveBeenCalledWith("example.com", 7777);
+    expect(vi.mocked(asnLookup)).toHaveBeenCalledWith("192.0.2.1", 7777);
+    expect(vi.mocked(asnLookup)).toHaveBeenCalledWith("2001:db8::1", 7777);
+  });
+
+  it("does not add an AS entity when the ASN lookup fails", async () => {
+    vi.mocked(asnLookup).mockResolvedValue({ ok: false, error: "no ASN record", retriable: false });
+    const path = join(tmp, "failed-asn.mtgx");
+    const tool = createExpandDomainTool({
+      registry: new GraphRegistry(),
+      config: resolveConfig({ pluginConfig: { outputDir: tmp, lookupTimeoutMs: 7777 } }),
+    });
+    await tool.execute("t", { domain: "example.com", outputPath: path });
+    const graph = await readMtgxFile(path, "loaded");
+    expect(graph.allEntities().some((entity) => entity.type === "AS")).toBe(false);
+    expect(graph.allEntities().some((entity) => entity.value === "NaN")).toBe(false);
   });
 });

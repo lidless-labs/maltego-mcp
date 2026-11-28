@@ -97,12 +97,12 @@ maltego-mcp registers **13 MCP tools**, verified against `src/tools/index.ts`:
 **Primitive lookups**
 - `maltego_whois(domain)` — registrar, nameservers, dates
 - `maltego_dns(domain)` — A/AAAA/MX/NS/TXT
-- `maltego_asn(ip)` — Team Cymru ASN, prefix, country, org
+- `maltego_asn(ip)` — Team Cymru ASN, prefix, country, org for IPv4 and IPv6
 - `maltego_crtsh(domain)` — certificate transparency entries
 
 **Convenience expanders**
 - `maltego_expand_ip(ip, outputPath, overwrite?)` — IP + ASN + netblock, saved as `.mtgx`
-- `maltego_expand_domain(domain, outputPath, overwrite?)` — domain + whois + DNS + ASN per A record
+- `maltego_expand_domain(domain, outputPath, overwrite?)` — domain + whois + DNS + ASN per A and AAAA record
 - `maltego_expand_hash(hash, outputPath, algorithm?, overwrite?)` — hash entity (extend in later versions)
 - `maltego_build_ioc_graph(ioc, outputPath, ...)` — one IOC plus enrichment summaries from other MCPs, saved as `.mtgx`
 

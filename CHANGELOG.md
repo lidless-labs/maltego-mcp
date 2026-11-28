@@ -12,6 +12,7 @@
 
 ### Fixed
 
+- Validate ASN lookup IPs, support IPv6 through Team Cymru's `origin6` zone, reject missing ASN records, and include AAAA records in domain expansion.
 - Bound MTGX archive reads, streamed extraction, XML structure, graph growth, and concurrent imports.
 - Publish graph files atomically through pinned parent directories on Linux. Enforce the save tool's no-overwrite flag at publication and fail closed on platforms without the required filesystem support.
 - Label public WHOIS output as untrusted data, escape marker delimiters, and bound response text.
