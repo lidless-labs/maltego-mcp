@@ -37,7 +37,7 @@ function reverseIPv6(ip: string): string {
     .join("")
     .split("")
     .reverse()
-    .join("");
+    .join(".");
 }
 
 async function performAsnLookup(ip: string): Promise<AsnData> {
@@ -53,10 +53,11 @@ async function performAsnLookup(ip: string): Promise<AsnData> {
   const [asnStr, prefix, country, registry, allocated] = originText
     .split("|")
     .map((s) => s.trim());
-  if (!/^\d+$/.test(asnStr ?? "")) {
+  const primaryAsn = asnStr?.split(/\s+/)[0] ?? "";
+  if (!/^\d+$/.test(primaryAsn)) {
     throw new NoAsnRecordError();
   }
-  const asn = Number(asnStr);
+  const asn = Number(primaryAsn);
   if (!Number.isSafeInteger(asn) || asn <= 0 || !prefix || !country) {
     throw new NoAsnRecordError();
   }
@@ -97,6 +98,10 @@ export async function asnLookup(
     }
     if (err instanceof LookupTimeoutError) {
       return { ok: false, error: err.message, retriable: true, retryAfterMs: timeoutMs };
+    }
+    const dnsCode = (err as NodeJS.ErrnoException).code;
+    if (dnsCode === "ENOTFOUND" || dnsCode === "ENODATA") {
+      return { ok: false, error: "no ASN record", retriable: false };
     }
     return {
       ok: false,

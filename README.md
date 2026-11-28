@@ -170,7 +170,7 @@ Both env vars are optional.
 | Variable | Default | Description |
 |---|---|---|
 | `MALTEGO_MCP_OUTPUT_DIR` | `~/MaltegoGraphs` | Default output directory for `.mtgx` files |
-| `MALTEGO_MCP_LOOKUP_TIMEOUT_MS` | `30000` | Per-lookup timeout in ms (currently applied to `crt.sh` only; `whois`, `dns`, `asn` use library defaults) |
+| `MALTEGO_MCP_LOOKUP_TIMEOUT_MS` | `30000` | Per-lookup timeout in ms for whois, DNS, ASN, and crt.sh lookups |
 
 ### Claude Desktop
 

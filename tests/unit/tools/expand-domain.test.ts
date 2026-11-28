@@ -23,7 +23,21 @@ import { asnLookup } from "../../../src/lookups/asn.js";
 
 describe("expand-domain tool", () => {
   let tmp: string;
-  beforeEach(async () => { tmp = await mkdtemp(join(tmpdir(), "maltego-mcp-test-")); });
+  beforeEach(async () => {
+    tmp = await mkdtemp(join(tmpdir(), "maltego-mcp-test-"));
+    vi.mocked(asnLookup).mockReset().mockResolvedValue({
+      ok: true,
+      data: {
+        ip: "192.0.2.1",
+        asn: 64496,
+        prefix: "192.0.2.0/24",
+        country: "ZZ",
+        registry: "TEST",
+        allocated: "2020-01-01",
+        organization: "TEST",
+      },
+    });
+  });
   afterEach(async () => { await rm(tmp, { recursive: true, force: true }); });
 
   it("builds a graph with whois + DNS + ASN", async () => {
