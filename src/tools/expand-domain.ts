@@ -37,6 +37,8 @@ export function createExpandDomainTool(deps: ToolDeps) {
       const g = deps.registry.create(`expand-domain-${input.domain}`);
       const dE = g.addEntity({ type: "Domain", value: input.domain, properties: {} });
       const linkedNameservers = new Set<string>();
+      const linkedMailExchanges = new Set<string>();
+      const linkedTxtRecords = new Set<string>();
       const addNameserver = (name: string) => {
         const value = name.trim().toLowerCase().replace(/\.$/, "");
         if (!value) return;
@@ -88,16 +90,22 @@ export function createExpandDomainTool(deps: ToolDeps) {
           }
         }
         for (const mx of dns.data.mx) {
+          const value = mx.exchange.trim().toLowerCase().replace(/\.$/, "");
+          if (!value || linkedMailExchanges.has(value)) continue;
           const mxE = g.ensureEntity({
             type: "MXRecord",
-            value: mx.exchange.toLowerCase().replace(/\.$/, ""),
-            properties: { priority: String(mx.priority) },
+            value,
+            properties: { "mxrecord.priority": String(mx.priority) },
           });
           g.addLink({ from: dE.id, to: mxE.id, label: "MX record", properties: {} });
+          linkedMailExchanges.add(value);
         }
         for (const txt of dns.data.txt.slice(0, 10)) {
-          const txtE = g.ensureEntity({ type: "Phrase", value: txt.slice(0, 200), properties: {} });
+          const value = txt.slice(0, 200);
+          if (linkedTxtRecords.has(value)) continue;
+          const txtE = g.ensureEntity({ type: "Phrase", value, properties: {} });
           g.addLink({ from: dE.id, to: txtE.id, label: "TXT record", properties: {} });
+          linkedTxtRecords.add(value);
         }
       }
 

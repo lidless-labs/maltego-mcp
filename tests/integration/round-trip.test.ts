@@ -82,7 +82,7 @@ describe("integration: canonical round-trip", () => {
     const graphId = (createRes as any).details.graphId;
     for (const [type, value, properties] of [
       ["DNSName", "dns.example.com", {}],
-      ["MXRecord", "mail.example.com", { priority: "10" }],
+      ["MXRecord", "mail.example.com", { "mxrecord.priority": "10" }],
       ["NSRecord", "ns1.example.com", {}],
     ] as const) {
       await addEntityTool.execute("test", { graphId, type, value, properties });
@@ -94,7 +94,7 @@ describe("integration: canonical round-trip", () => {
     const entities = reg.getOrThrow(loaded.graphId).allEntities();
     expect(entities).toEqual(expect.arrayContaining([
       expect.objectContaining({ type: "maltego.DNSName", value: "dns.example.com" }),
-      expect.objectContaining({ type: "maltego.MXRecord", value: "mail.example.com", properties: expect.objectContaining({ priority: "10" }) }),
+      expect.objectContaining({ type: "maltego.MXRecord", value: "mail.example.com", properties: expect.objectContaining({ "mxrecord.priority": "10" }) }),
       expect.objectContaining({ type: "maltego.NSRecord", value: "ns1.example.com" }),
     ]));
   });
