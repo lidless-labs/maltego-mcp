@@ -66,6 +66,13 @@ describe("asnLookup", () => {
     expect(await asnLookup("192.0.2.1")).toEqual({ ok: false, error: "no ASN record", retriable: false });
   });
 
+  it.each(["ESERVFAIL", "ECONNREFUSED"])("keeps %s retriable", async (code) => {
+    vi.mocked(resolveTxt).mockRejectedValueOnce(Object.assign(new Error(`queryTxt ${code}`), { code }));
+    const result = await asnLookup("192.0.2.1");
+    expect(result.ok).toBe(false);
+    expect(result).toMatchObject({ retriable: true });
+  });
+
   it("uses the first ASN in a multi-origin answer", async () => {
     vi.mocked(resolveTxt).mockResolvedValueOnce([["64496 64497 | 192.0.2.0/24 | ZZ | test | 2020-01-01"]]);
     const result = await asnLookup("192.0.2.1");
