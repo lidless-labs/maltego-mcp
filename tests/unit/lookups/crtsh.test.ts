@@ -1,6 +1,7 @@
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
+import { Readable } from "node:stream";
 import { MAX_LIMIT } from "../../../src/lookups/crtsh.js";
 import { MockAgent, setGlobalDispatcher, getGlobalDispatcher, Dispatcher, errors } from "undici";
 import { crtshLookup } from "../../../src/lookups/crtsh.js";
@@ -52,6 +53,22 @@ describe("crtshLookup", () => {
     if (!result.ok) {
       expect(result.retriable).toBe(true);
       expect(result.retryAfterMs).toBe(60_000);
+    }
+  });
+
+  it("destroys unread response bodies on non-2xx responses", async () => {
+    const destroySpy = vi.spyOn(Readable.prototype, "destroy");
+    mockAgent
+      .get("https://crt.sh")
+      .intercept({ path: "/?q=example.com&output=json" })
+      .reply(404, "not found");
+
+    try {
+      const result = await crtshLookup("example.com");
+      expect(result).toEqual({ ok: false, error: "crt.sh returned 404", retriable: false });
+      expect(destroySpy).toHaveBeenCalled();
+    } finally {
+      destroySpy.mockRestore();
     }
   });
 
@@ -303,12 +320,45 @@ describe("crtshLookup", () => {
     });
   });
 
+  it("returns a retriable request error and destroys the body after a stream read failure", async () => {
+    class StreamErrorDispatcher extends Dispatcher {
+      dispatch(_options: Dispatcher.DispatchOptions, handler: Dispatcher.DispatchHandlers): boolean {
+        handler.onConnect?.(() => {});
+        handler.onHeaders?.(
+          200,
+          [Buffer.from("content-type"), Buffer.from("application/json")],
+          () => {},
+          "OK",
+        );
+        setImmediate(() => handler.onError?.(new Error("body stream interrupted")));
+        return true;
+      }
+    }
+
+    const dispatcher = new StreamErrorDispatcher();
+    setGlobalDispatcher(dispatcher);
+    const destroySpy = vi.spyOn(Readable.prototype, "destroy");
+    try {
+      await expect(crtshLookup("example.com")).resolves.toEqual({
+        ok: false,
+        error: "crt.sh request failed: body stream interrupted",
+        retriable: true,
+      });
+      expect(destroySpy).toHaveBeenCalled();
+    } finally {
+      destroySpy.mockRestore();
+      setGlobalDispatcher(mockAgent);
+    }
+  });
+
   it("skips rows missing required fields while preserving valid rows", async () => {
     const rows = [
       { id: 1, common_name: "valid.example.com", issuer_name: "Issuer", name_value: "valid.example.com", not_before: "", not_after: "", serial_number: "1", entry_timestamp: "2025-01-01T00:00:00" },
       { id: 2, common_name: "missing-time.example.com", issuer_name: "Issuer", name_value: "missing-time.example.com", not_before: "", not_after: "", serial_number: "2", entry_timestamp: null },
-      { id: 3, common_name: "missing-names.example.com", issuer_name: "Issuer", name_value: null, not_before: "", not_after: "", serial_number: "3", entry_timestamp: "2025-01-02T00:00:00" },
-      { common_name: "missing-id.example.com", issuer_name: "Issuer", name_value: "missing-id.example.com", not_before: "", not_after: "", serial_number: "4", entry_timestamp: "2025-01-03T00:00:00" },
+      { id: 3, common_name: "invalid-time.example.com", issuer_name: "Issuer", name_value: "invalid-time.example.com", not_before: "", not_after: "", serial_number: "3", entry_timestamp: "not-a-date" },
+      { id: 4, common_name: "missing-names.example.com", issuer_name: "Issuer", name_value: null, not_before: "", not_after: "", serial_number: "4", entry_timestamp: "2025-01-02T00:00:00" },
+      { id: "5", common_name: "invalid-id.example.com", issuer_name: "Issuer", name_value: "invalid-id.example.com", not_before: "", not_after: "", serial_number: "5", entry_timestamp: "2025-01-03T00:00:00" },
+      { common_name: "missing-id.example.com", issuer_name: "Issuer", name_value: "missing-id.example.com", not_before: "", not_after: "", serial_number: "6", entry_timestamp: "2025-01-04T00:00:00" },
     ];
     mockAgent
       .get("https://crt.sh")
@@ -323,17 +373,52 @@ describe("crtshLookup", () => {
     }
   });
 
+  it("normalizes nullable certificate string fields to empty strings", async () => {
+    const rows = [{
+      id: 1,
+      common_name: null,
+      issuer_name: null,
+      name_value: "nullable.example.com",
+      not_before: null,
+      not_after: null,
+      serial_number: null,
+      entry_timestamp: "2025-01-01T00:00:00",
+    }];
+    mockAgent
+      .get("https://crt.sh")
+      .intercept({ path: "/?q=example.com&output=json" })
+      .reply(200, JSON.stringify(rows));
+
+    const result = await crtshLookup("example.com");
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.data.certs[0]).toMatchObject({
+        commonName: "",
+        issuer: "",
+        notBefore: "",
+        notAfter: "",
+        serialNumber: "",
+      });
+    }
+  });
+
   it("rejects a response whose content-length exceeds the body cap", async () => {
+    const destroySpy = vi.spyOn(Readable.prototype, "destroy");
     mockAgent
       .get("https://crt.sh")
       .intercept({ path: "/?q=example.com&output=json" })
       .reply(200, "[]", { headers: { "content-length": String(10 * 1024 * 1024 + 1) } });
 
-    await expect(crtshLookup("example.com")).resolves.toEqual({
-      ok: false,
-      error: "crt.sh response exceeded size limit",
-      retriable: true,
-    });
+    try {
+      await expect(crtshLookup("example.com")).resolves.toEqual({
+        ok: false,
+        error: "crt.sh response exceeded size limit",
+        retriable: true,
+      });
+      expect(destroySpy).toHaveBeenCalled();
+    } finally {
+      destroySpy.mockRestore();
+    }
   });
 
   it("enforces the body cap while streaming even when content-length is small", async () => {
@@ -343,11 +428,17 @@ describe("crtshLookup", () => {
       .intercept({ path: "/?q=example.com&output=json" })
       .reply(200, oversizedBody, { headers: { "content-type": "application/json", "content-length": "1" } });
 
-    await expect(crtshLookup("example.com")).resolves.toEqual({
-      ok: false,
-      error: "crt.sh response exceeded size limit",
-      retriable: true,
-    });
+    const destroySpy = vi.spyOn(Readable.prototype, "destroy");
+    try {
+      await expect(crtshLookup("example.com")).resolves.toEqual({
+        ok: false,
+        error: "crt.sh response exceeded size limit",
+        retriable: true,
+      });
+      expect(destroySpy).toHaveBeenCalled();
+    } finally {
+      destroySpy.mockRestore();
+    }
   });
 
   it("deduplicates certificate ids and keeps the newest entry", async () => {
@@ -454,5 +545,41 @@ describe("crtshLookup", () => {
     const result = await crtshLookup("example.com", 30_000, Number.NaN);
     expect(result.ok).toBe(true);
     if (result.ok) expect(result.data.certs).toHaveLength(200);
+  });
+
+  it.each([[0, 1], [2.9, 2]])("normalizes requested limit %s to %s", async (requestedLimit, expectedCount) => {
+    const rows = Array.from({ length: 3 }, (_, index) => ({
+      id: index + 1, common_name: `host-${index + 1}.example.com`, issuer_name: "Issuer",
+      name_value: `host-${index + 1}.example.com`, not_before: "", not_after: "",
+      serial_number: String(index + 1), entry_timestamp: `2025-01-0${index + 1}T00:00:00`,
+    }));
+    mockAgent
+      .get("https://crt.sh")
+      .intercept({ path: "/?q=example.com&output=json" })
+      .reply(200, JSON.stringify(rows));
+
+    const result = await crtshLookup("example.com", 30_000, requestedLimit);
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.data.certs).toHaveLength(expectedCount);
+  });
+
+  it("does not mark an exact-limit result truncated", async () => {
+    const rows = Array.from({ length: 2 }, (_, index) => ({
+      id: index + 1, common_name: `host-${index + 1}.example.com`, issuer_name: "Issuer",
+      name_value: `host-${index + 1}.example.com`, not_before: "", not_after: "",
+      serial_number: String(index + 1), entry_timestamp: `2025-01-0${index + 1}T00:00:00`,
+    }));
+    mockAgent
+      .get("https://crt.sh")
+      .intercept({ path: "/?q=example.com&output=json" })
+      .reply(200, JSON.stringify(rows));
+
+    const result = await crtshLookup("example.com", 30_000, 2);
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.data.certs).toHaveLength(2);
+      expect(result.data.total).toBe(2);
+      expect(result.data.truncated).toBe(false);
+    }
   });
 });

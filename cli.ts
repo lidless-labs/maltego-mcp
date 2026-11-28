@@ -33,7 +33,7 @@ OSINT lookups (read-only, network):
   dns <domain>       A / AAAA / MX / NS / TXT records
   asn <ip>           ASN, prefix, country, registry, org (Team Cymru)
   crtsh <domain>     Certificate Transparency entries via crt.sh
-    --limit <1..1000> Maximum certificates to return (default ${DEFAULT_LIMIT})
+    --limit <1..${MAX_LIMIT}> Maximum certificates to return (default ${DEFAULT_LIMIT})
 
 Graph inspect (read-only, local file):
   inspect <path>     Parse an existing .mtgx and report its entities + links
@@ -67,10 +67,12 @@ function takeLimit(args: string[]): number {
   if (index === -1) return DEFAULT_LIMIT;
   const option = args.splice(index, 2);
   const raw = option[1];
-  if (!raw || !/^\d+$/.test(raw)) throw new UsageError("--limit requires an integer from 1 to 1000");
+  if (!raw || !/^\d+(?:\.\d+)?$/.test(raw)) {
+    throw new UsageError(`--limit requires an integer from 1 to ${MAX_LIMIT}`);
+  }
   const limit = Number(raw);
   if (!Number.isSafeInteger(limit) || limit < 1 || limit > MAX_LIMIT) {
-    throw new UsageError("--limit requires an integer from 1 to 1000");
+    throw new UsageError(`--limit requires an integer from 1 to ${MAX_LIMIT}`);
   }
   return limit;
 }

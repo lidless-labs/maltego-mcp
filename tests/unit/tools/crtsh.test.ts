@@ -7,7 +7,7 @@ vi.mock("../../../src/lookups/crtsh.js", () => ({
   MAX_LIMIT: 1000,
   crtshLookup: vi.fn().mockResolvedValue({
     ok: true,
-    data: { domain: "a.com", certs: [{ id: 1, commonName: "a.com", issuer: "X", sans: [], notBefore: "", notAfter: "", serialNumber: "", entryTimestamp: "" }] },
+    data: { domain: "example.com", certs: [{ id: 1, commonName: "example.com", issuer: "X", sans: [], notBefore: "", notAfter: "", serialNumber: "", entryTimestamp: "" }], total: 1, truncated: false },
   }),
 }));
 
@@ -21,8 +21,8 @@ describe("crtsh tool", () => {
       registry: new GraphRegistry(),
       config: resolveConfig({ pluginConfig: { lookupTimeoutMs: 7777 } }),
     });
-    await tool.execute("t", { domain: "a.com" });
-    expect(crtshLookup).toHaveBeenCalledWith("a.com", 7777, DEFAULT_LIMIT);
+    await tool.execute("t", { domain: "example.com" });
+    expect(crtshLookup).toHaveBeenCalledWith("example.com", 7777, DEFAULT_LIMIT);
   });
 
   it("forwards a requested limit", async () => {
@@ -30,8 +30,8 @@ describe("crtsh tool", () => {
       registry: new GraphRegistry(),
       config: resolveConfig({ pluginConfig: { lookupTimeoutMs: 7777 } }),
     });
-    await tool.execute("t", { domain: "a.com", limit: 25 });
-    expect(crtshLookup).toHaveBeenCalledWith("a.com", 7777, 25);
+    await tool.execute("t", { domain: "example.com", limit: 25 });
+    expect(crtshLookup).toHaveBeenCalledWith("example.com", 7777, 25);
   });
 
   it("exposes the optional bounded limit in its schema", () => {

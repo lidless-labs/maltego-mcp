@@ -56,6 +56,8 @@ describe("parseArgs", () => {
     expect(() => parseArgs(["mcp", "extra"])).toThrow(UsageError);
     expect(() => parseArgs(["whois", "--json"])).toThrow(UsageError);
     expect(() => parseArgs(["crtsh", "example.com", "--limit", "0"])).toThrow(UsageError);
+    expect(() => parseArgs(["crtsh", "example.com", "--limit", "1001"])).toThrow(UsageError);
+    expect(() => parseArgs(["crtsh", "example.com", "--limit", "1.5"])).toThrow(UsageError);
     expect(() => parseArgs(["crtsh", "example.com", "--limit"])).toThrow(UsageError);
   });
 });
