@@ -66,7 +66,9 @@ describe("rdapLookup", () => {
         entities: [{ roles: ["registrar"], name: "Example Registrar" }],
       },
     });
-    expect(timeouts[0]).toBe(7777);
+    // The first request gets the remaining deadline, which can already be a millisecond short.
+    expect(timeouts[0]).toBeGreaterThan(7000);
+    expect(timeouts[0]).toBeLessThanOrEqual(7777);
     expect(timeouts[1]).toBeGreaterThan(7000);
     expect(timeouts[1]).toBeLessThanOrEqual(7777);
   });
@@ -115,7 +117,9 @@ describe("rdapLookup", () => {
 
     await rdapLookup("example.com", 200);
 
-    expect(timeouts[0]).toBe(200);
+    // The first request gets the remaining deadline, which can already be a millisecond short.
+    expect(timeouts[0]).toBeGreaterThan(150);
+    expect(timeouts[0]).toBeLessThanOrEqual(200);
     expect(timeouts[1]).toBeLessThanOrEqual(165);
   });
 
@@ -206,7 +210,9 @@ describe("rdapLookup", () => {
 
     expect(result).toMatchObject({ ok: true, data: { handle: "SPECIFIC" } });
     expect(requestRdapJsonMock.mock.calls.at(-1)?.[0]).toBe("https://specific-rdap.example.com/ip/192.0.2.1");
-    expect(timeouts[0]).toBe(30_000);
+    // The first request gets the remaining deadline, which can already be a millisecond short.
+    expect(timeouts[0]).toBeGreaterThan(29_000);
+    expect(timeouts[0]).toBeLessThanOrEqual(30_000);
     expect(timeouts[1]).toBeGreaterThan(29_000);
     expect(timeouts[1]).toBeLessThanOrEqual(30_000);
   });
