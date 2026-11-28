@@ -15,9 +15,18 @@ export interface CrtshCert {
 export interface CrtshData {
   domain: string;
   certs: CrtshCert[];
+  total: number;
+  truncated: boolean;
 }
 
-export async function crtshLookup(domain: string, timeoutMs: number = 30_000): Promise<LookupOutcome<CrtshData>> {
+const DEFAULT_LIMIT = 200;
+const MAX_LIMIT = 1000;
+
+export async function crtshLookup(
+  domain: string,
+  timeoutMs: number = 30_000,
+  requestedLimit: number = DEFAULT_LIMIT,
+): Promise<LookupOutcome<CrtshData>> {
   const url = `https://crt.sh/?q=${encodeURIComponent(domain)}&output=json`;
   let res;
   try {
@@ -48,7 +57,17 @@ export async function crtshLookup(domain: string, timeoutMs: number = 30_000): P
     };
   }
 
-  const rows = (await res.body.json()) as Array<{
+  let rows: unknown;
+  try {
+    rows = await res.body.json();
+  } catch {
+    return { ok: false, error: "crt.sh returned invalid JSON", retriable: true };
+  }
+  if (!Array.isArray(rows)) {
+    return { ok: false, error: "crt.sh returned an invalid response", retriable: true };
+  }
+
+  const certRows = rows as Array<{
     id: number;
     common_name: string;
     issuer_name: string;
@@ -59,11 +78,22 @@ export async function crtshLookup(domain: string, timeoutMs: number = 30_000): P
     entry_timestamp: string;
   }>;
 
+  const sortedRows = [...certRows].sort((a, b) => b.entry_timestamp.localeCompare(a.entry_timestamp));
+  const seenIds = new Set<number>();
+  const uniqueRows = sortedRows.filter((row) => {
+    if (seenIds.has(row.id)) return false;
+    seenIds.add(row.id);
+    return true;
+  });
+  const total = uniqueRows.length;
+  const limit = Math.max(1, Math.min(MAX_LIMIT, Math.floor(requestedLimit) || DEFAULT_LIMIT));
+  const selectedRows = uniqueRows.slice(0, limit);
+
   return {
     ok: true,
     data: {
       domain,
-      certs: rows.map((r) => ({
+      certs: selectedRows.map((r) => ({
         id: r.id,
         commonName: r.common_name,
         issuer: r.issuer_name,
@@ -72,7 +102,9 @@ export async function crtshLookup(domain: string, timeoutMs: number = 30_000): P
         notAfter: r.not_after,
         serialNumber: r.serial_number,
         entryTimestamp: r.entry_timestamp
-      }))
+      })),
+      total,
+      truncated: total > selectedRows.length,
     }
   };
 }

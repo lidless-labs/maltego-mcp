@@ -272,14 +272,103 @@ describe("crtshLookup", () => {
     });
   });
 
-  it.skip("returns a lookup error when crt.sh returns invalid JSON", async () => {
+  it.each([
+    ["HTML", "<html>busy</html>"],
+    ["empty", ""],
+    ["truncated JSON", '[{"id":1'],
+  ])("returns a retriable error for a 200 %s body without echoing it", async (_label, body) => {
     mockAgent
       .get("https://crt.sh")
       .intercept({ path: "/?q=example.com&output=json" })
-      .reply(200, "not-json", { headers: { "content-type": "application/json" } });
+      .reply(200, body, { headers: { "content-type": "application/json" } });
+
+    await expect(crtshLookup("example.com")).resolves.toEqual({
+      ok: false,
+      error: "crt.sh returned invalid JSON",
+      retriable: true,
+    });
+  });
+
+  it("returns a retriable error when JSON is not an array", async () => {
+    mockAgent
+      .get("https://crt.sh")
+      .intercept({ path: "/?q=example.com&output=json" })
+      .reply(200, JSON.stringify({ error: "busy" }));
+
+    await expect(crtshLookup("example.com")).resolves.toEqual({
+      ok: false,
+      error: "crt.sh returned an invalid response",
+      retriable: true,
+    });
+  });
+
+  it("deduplicates certificate ids and keeps the newest entry", async () => {
+    const rows = [
+      { id: 1, common_name: "old.example.com", issuer_name: "Issuer", name_value: "old.example.com", not_before: "", not_after: "", serial_number: "1", entry_timestamp: "2024-01-01T00:00:00" },
+      { id: 1, common_name: "new.example.com", issuer_name: "Issuer", name_value: "new.example.com", not_before: "", not_after: "", serial_number: "1", entry_timestamp: "2025-01-01T00:00:00" },
+      { id: 2, common_name: "second.example.com", issuer_name: "Issuer", name_value: "second.example.com", not_before: "", not_after: "", serial_number: "2", entry_timestamp: "2023-01-01T00:00:00" },
+    ];
+    mockAgent
+      .get("https://crt.sh")
+      .intercept({ path: "/?q=example.com&output=json" })
+      .reply(200, JSON.stringify(rows));
 
     const result = await crtshLookup("example.com");
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.data.total).toBe(2);
+      expect(result.data.certs.map(({ id }) => id)).toEqual([1, 2]);
+      expect(result.data.certs[0].commonName).toBe("new.example.com");
+      expect(result.data.truncated).toBe(false);
+    }
+  });
 
-    expect(result.ok).toBe(false);
+  it("sorts newest first and caps the default result at 200", async () => {
+    const rows = Array.from({ length: 2000 }, (_, index) => {
+      const day = String(index % 28 + 1).padStart(2, "0");
+      return {
+        id: index + 1,
+        common_name: `host-${index + 1}.example.com`,
+        issuer_name: "Issuer",
+        name_value: `host-${index + 1}.example.com`,
+        not_before: "",
+        not_after: "",
+        serial_number: String(index + 1),
+        entry_timestamp: `2025-01-${day}T00:00:00`,
+      };
+    });
+    mockAgent
+      .get("https://crt.sh")
+      .intercept({ path: "/?q=example.com&output=json" })
+      .reply(200, JSON.stringify(rows));
+
+    const result = await crtshLookup("example.com");
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.data.certs).toHaveLength(200);
+      expect(result.data.total).toBe(2000);
+      expect(result.data.truncated).toBe(true);
+      expect(result.data.certs[0].entryTimestamp).toBe("2025-01-28T00:00:00");
+    }
+  });
+
+  it("honors an explicit limit up to the supported maximum", async () => {
+    const rows = Array.from({ length: 5 }, (_, index) => ({
+      id: index + 1, common_name: `host-${index + 1}.example.com`, issuer_name: "Issuer",
+      name_value: `host-${index + 1}.example.com`, not_before: "", not_after: "",
+      serial_number: String(index + 1), entry_timestamp: `2025-01-0${5 - index}T00:00:00`,
+    }));
+    mockAgent
+      .get("https://crt.sh")
+      .intercept({ path: "/?q=example.com&output=json" })
+      .reply(200, JSON.stringify(rows));
+
+    const result = await crtshLookup("example.com", 30_000, 2);
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.data.certs).toHaveLength(2);
+      expect(result.data.total).toBe(5);
+      expect(result.data.truncated).toBe(true);
+    }
   });
 });

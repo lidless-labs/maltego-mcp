@@ -12,6 +12,7 @@
 
 ### Fixed
 
+- Make `maltego_crtsh` tolerate malformed upstream JSON, deduplicate certificates, and cap returned results with a configurable limit.
 - Bound MTGX archive reads, streamed extraction, XML structure, graph growth, and concurrent imports.
 - Publish graph files atomically through pinned parent directories on Linux. Enforce the save tool's no-overwrite flag at publication and fail closed on platforms without the required filesystem support.
 - Label public WHOIS output as untrusted data, escape marker delimiters, and bound response text.

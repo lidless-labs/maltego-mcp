@@ -9,7 +9,7 @@ vi.mock("../../../src/lookups/crtsh.js", () => ({
   }),
 }));
 
-import { createCrtshTool } from "../../../src/tools/crtsh.js";
+import { createCrtshTool, mcpInputShape } from "../../../src/tools/crtsh.js";
 import { crtshLookup } from "../../../src/lookups/crtsh.js";
 
 describe("crtsh tool", () => {
@@ -19,6 +19,21 @@ describe("crtsh tool", () => {
       config: resolveConfig({ pluginConfig: { lookupTimeoutMs: 7777 } }),
     });
     await tool.execute("t", { domain: "a.com" });
-    expect(crtshLookup).toHaveBeenCalledWith("a.com", 7777);
+    expect(crtshLookup).toHaveBeenCalledWith("a.com", 7777, 200);
+  });
+
+  it("forwards a requested limit", async () => {
+    const tool = createCrtshTool({
+      registry: new GraphRegistry(),
+      config: resolveConfig({ pluginConfig: { lookupTimeoutMs: 7777 } }),
+    });
+    await tool.execute("t", { domain: "a.com", limit: 25 });
+    expect(crtshLookup).toHaveBeenCalledWith("a.com", 7777, 25);
+  });
+
+  it("exposes the optional bounded limit in its schema", () => {
+    expect(mcpInputShape.limit.safeParse(1000).success).toBe(true);
+    expect(mcpInputShape.limit.safeParse(1001).success).toBe(false);
+    expect(mcpInputShape.limit.safeParse(0).success).toBe(false);
   });
 });

@@ -98,7 +98,7 @@ maltego-mcp registers **13 MCP tools**, verified against `src/tools/index.ts`:
 - `maltego_whois(domain)` — registrar, nameservers, dates
 - `maltego_dns(domain)` — A/AAAA/MX/NS/TXT
 - `maltego_asn(ip)` — Team Cymru ASN, prefix, country, org
-- `maltego_crtsh(domain)` — certificate transparency entries
+- `maltego_crtsh(domain, limit?)` — certificate transparency entries, sorted newest first and deduplicated by certificate ID; `limit` defaults to 200 and accepts 1–1000, with `total` and `truncated` metadata
 
 **Convenience expanders**
 - `maltego_expand_ip(ip, outputPath, overwrite?)` — IP + ASN + netblock, saved as `.mtgx`
