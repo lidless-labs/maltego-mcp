@@ -4,6 +4,8 @@
 
 ### Added
 
+- Include MX, DNS nameserver, IPv6, and capped TXT records in expanded domain graphs using their standard Maltego entity types.
+
 - Maintainer-health docs: `SECURITY.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, GitHub issue forms (`bug`, `feature`, `config`), and a pull-request template with a no-PII / content-guard checkbox.
 
 ### Changed

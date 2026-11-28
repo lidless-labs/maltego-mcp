@@ -76,4 +76,26 @@ describe("integration: canonical round-trip", () => {
       "root@evil.example"
     ]);
   });
+
+  it("round-trips DNS entity types and values", async () => {
+    const createRes = await createGraphTool.execute("test", { name: "dns-round-trip" });
+    const graphId = (createRes as any).details.graphId;
+    for (const [type, value, properties] of [
+      ["DNSName", "dns.example.com", {}],
+      ["MXRecord", "mail.example.com", { priority: "10" }],
+      ["NSRecord", "ns1.example.com", {}],
+    ] as const) {
+      await addEntityTool.execute("test", { graphId, type, value, properties });
+    }
+    const outPath = join(tmp, "dns-round-trip.mtgx");
+    await saveGraphTool.execute("test", { graphId, path: outPath });
+    const loadedRes = await loadGraphTool.execute("test", { path: outPath });
+    const loaded = (loadedRes as any).details;
+    const entities = reg.getOrThrow(loaded.graphId).allEntities();
+    expect(entities).toEqual(expect.arrayContaining([
+      expect.objectContaining({ type: "maltego.DNSName", value: "dns.example.com" }),
+      expect.objectContaining({ type: "maltego.MXRecord", value: "mail.example.com", properties: expect.objectContaining({ priority: "10" }) }),
+      expect.objectContaining({ type: "maltego.NSRecord", value: "ns1.example.com" }),
+    ]));
+  });
 });

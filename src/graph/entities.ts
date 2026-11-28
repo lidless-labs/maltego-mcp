@@ -1,6 +1,9 @@
 export const ENTITY_TYPES = [
   "maltego.IPv4Address",
   "maltego.IPv6Address",
+  "maltego.DNSName",
+  "maltego.MXRecord",
+  "maltego.NSRecord",
   "maltego.Domain",
   "maltego.URL",
   "maltego.Hash",
@@ -18,6 +21,11 @@ export type MaltegoEntityType = (typeof ENTITY_TYPES)[number];
 const VALUE_PROPERTY_BY_ENTITY_TYPE: Record<MaltegoEntityType, string> = {
   "maltego.IPv4Address": "ipv4-address",
   "maltego.IPv6Address": "ipv6-address",
+  // Maltego Standard Entities Catalog: DNSName, MXRecord, and NSRecord use fqdn.
+  // https://docs.maltego.com/en/support/solutions/articles/15000062373-standard-entities-catalog
+  "maltego.DNSName": "fqdn",
+  "maltego.MXRecord": "fqdn",
+  "maltego.NSRecord": "fqdn",
   "maltego.Domain": "fqdn",
   "maltego.URL": "url",
   "maltego.Hash": "properties.hash",
