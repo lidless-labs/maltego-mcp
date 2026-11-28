@@ -100,9 +100,10 @@ export function createExpandDomainTool(deps: ToolDeps) {
           g.addLink({ from: dE.id, to: mxE.id, label: "MX record", properties: {} });
           linkedMailExchanges.add(value);
         }
-        for (const txt of dns.data.txt.slice(0, 10)) {
+        for (const txt of dns.data.txt) {
+          if (linkedTxtRecords.size >= 10) break;
           const value = txt.slice(0, 200);
-          if (linkedTxtRecords.has(value)) continue;
+          if (!value || linkedTxtRecords.has(value)) continue;
           const txtE = g.ensureEntity({ type: "Phrase", value, properties: {} });
           g.addLink({ from: dE.id, to: txtE.id, label: "TXT record", properties: {} });
           linkedTxtRecords.add(value);

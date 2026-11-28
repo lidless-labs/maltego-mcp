@@ -89,7 +89,7 @@ describe("expand-domain tool", () => {
   });
 
   it("caps TXT records at ten and truncates each value to 200 characters", async () => {
-    vi.mocked(dnsLookup).mockResolvedValue({
+    vi.mocked(dnsLookup).mockResolvedValueOnce({
       ok: true,
       data: { domain: "example.com", a: [], aaaa: [], mx: [], ns: [], txt: Array.from({ length: 12 }, (_, i) => `${i}${"x".repeat(220)}`) },
     });
@@ -116,5 +116,6 @@ describe("expand-domain tool", () => {
     const graph = await readMtgxFile(path, "loaded");
     expect(graph.allEntities().some((entity) => entity.type === "maltego.AS")).toBe(false);
     expect(graph.allEntities().some((entity) => entity.value === "NaN")).toBe(false);
+    expect(vi.mocked(asnLookup)).toHaveBeenCalled();
   });
 });
