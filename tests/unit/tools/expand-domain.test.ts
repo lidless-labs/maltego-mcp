@@ -45,13 +45,20 @@ describe("expand-domain tool", () => {
       registry: new GraphRegistry(),
       config: resolveConfig({ pluginConfig: { outputDir: tmp, lookupTimeoutMs: 7777 } }),
     });
-    const res = await tool.execute("t", { domain: "example.com", outputPath: join(tmp, "d.mtgx") });
+    const path = join(tmp, "d.mtgx");
+    const res = await tool.execute("t", { domain: "example.com", outputPath: path });
     expect(res.details.entityCount).toBeGreaterThan(2);
     expect(res.details.linkCount).toBeGreaterThan(0);
     expect(vi.mocked(whoisLookup)).toHaveBeenCalledWith("example.com", 7777);
     expect(vi.mocked(dnsLookup)).toHaveBeenCalledWith("example.com", 7777);
     expect(vi.mocked(asnLookup)).toHaveBeenCalledWith("192.0.2.1", 7777);
     expect(vi.mocked(asnLookup)).toHaveBeenCalledWith("2001:db8::1", 7777);
+    const graph = await readMtgxFile(path, "loaded");
+    expect(graph.allEntities()).toEqual(expect.arrayContaining([
+      expect.objectContaining({ type: "maltego.IPv4Address", value: "192.0.2.1" }),
+      expect.objectContaining({ type: "maltego.IPv6Address", value: "2001:db8::1" }),
+      expect.objectContaining({ type: "maltego.AS", value: "64496" }),
+    ]));
   });
 
   it("does not add an AS entity when the ASN lookup fails", async () => {
@@ -63,7 +70,7 @@ describe("expand-domain tool", () => {
     });
     await tool.execute("t", { domain: "example.com", outputPath: path });
     const graph = await readMtgxFile(path, "loaded");
-    expect(graph.allEntities().some((entity) => entity.type === "AS")).toBe(false);
+    expect(graph.allEntities().some((entity) => entity.type === "maltego.AS")).toBe(false);
     expect(graph.allEntities().some((entity) => entity.value === "NaN")).toBe(false);
   });
 });
