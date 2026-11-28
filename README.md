@@ -98,7 +98,7 @@ maltego-mcp registers **13 MCP tools**, verified against `src/tools/index.ts`:
 - `maltego_whois(domain)` — registrar, nameservers, dates
 - `maltego_dns(domain)` — A/AAAA/MX/NS/TXT
 - `maltego_asn(ip)` — Team Cymru ASN, prefix, country, org for IPv4 and IPv6
-- `maltego_crtsh(domain)` — certificate transparency entries
+- `maltego_crtsh(domain, limit?)` — certificate transparency entries, sorted newest first and deduplicated by certificate ID; `limit` defaults to 200 and accepts 1–1000, with `total` and `truncated` metadata
 
 **Convenience expanders**
 - `maltego_expand_ip(ip, outputPath, overwrite?)` — IP + ASN + netblock, saved as `.mtgx`
@@ -313,11 +313,12 @@ maltegoctl whois example.com
 maltegoctl dns example.com
 maltegoctl asn 192.0.2.10
 maltegoctl crtsh example.com
+maltegoctl crtsh example.com --limit 500
 maltegoctl inspect graph.mtgx        # parse an existing .mtgx, list entities + links
 maltegoctl dns example.com --json    # raw JSON for piping
 ```
 
-Run `maltegoctl help` for the full command and flag list. `--json` emits raw JSON instead of the concise human-readable summary. `inspect` reads from inside `MALTEGO_MCP_OUTPUT_DIR` only and never writes; the lookup tools make outbound queries but mutate nothing. Exit codes: `0` success, `1` runtime error (a lookup failed, the host was unreachable, or the `.mtgx` could not be read), `2` usage error (unknown command/flag or a missing argument).
+Run `maltegoctl help` for the full command and flag list. `crtsh --limit` accepts 1–1000 certificates and defaults to 200. When the result is truncated, the summary reports how many certificates are shown out of the total. `--json` emits raw JSON instead of the concise human-readable summary. `inspect` reads from inside `MALTEGO_MCP_OUTPUT_DIR` only and never writes; the lookup tools make outbound queries but mutate nothing. Exit codes: `0` success, `1` runtime error (a lookup failed, the host was unreachable, or the `.mtgx` could not be read), `2` usage error (unknown command/flag or a missing argument).
 
 Environment:
 
