@@ -1,7 +1,7 @@
 {
   "id": "maltego",
   "name": "Maltego",
-  "description": "Author Maltego .mtgx graph files and run primitive OSINT lookups (whois / DNS / ASN / crt.sh) from inside OpenClaw. Phase A only; Phase B in-Maltego transforms ship as a separate .mtz import.",
+  "description": "Author Maltego .mtgx graph files and run primitive OSINT lookups (RDAP / WHOIS / DNS / ASN / crt.sh) from inside OpenClaw. Phase A only; Phase B in-Maltego transforms ship as a separate .mtz import.",
   "configSchema": {
     "type": "object",
     "additionalProperties": false,
@@ -14,7 +14,7 @@
         "type": "number",
         "minimum": 1000,
         "default": 30000,
-        "description": "Per-lookup timeout in ms. Currently applied to crt.sh only; whois/dns/asn use library defaults."
+        "description": "Per-lookup timeout in ms for RDAP, crt.sh, WHOIS, DNS, and ASN lookups."
       }
     }
   }

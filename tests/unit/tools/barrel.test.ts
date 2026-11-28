@@ -4,8 +4,8 @@ import { resolveConfig } from "../../../src/config.js";
 import { ALL_TOOL_FACTORIES } from "../../../src/tools/index.js";
 
 describe("tool barrel", () => {
-  it("exports exactly 13 factories", () => {
-    expect(ALL_TOOL_FACTORIES.length).toBe(13);
+  it("exports exactly 14 factories", () => {
+    expect(ALL_TOOL_FACTORIES.length).toBe(14);
   });
 
   it("exposes the expected tool names", () => {
@@ -23,6 +23,7 @@ describe("tool barrel", () => {
       "maltego_expand_hash",
       "maltego_expand_ip",
       "maltego_load_graph",
+      "maltego_rdap",
       "maltego_save_graph",
       "maltego_whois",
     ]);

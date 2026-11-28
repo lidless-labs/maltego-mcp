@@ -2,7 +2,8 @@ import { Type, type Static } from "@sinclair/typebox";
 import { z } from "zod";
 import type { GraphRegistry } from "../server/registry.js";
 import type { MaltegoConfig } from "../config.js";
-import { whoisLookup } from "../lookups/whois.js";
+import { rdapLookup, type RdapData } from "../lookups/rdap.js";
+import { whoisLookup, type WhoisData } from "../lookups/whois.js";
 import { dnsLookup } from "../lookups/dns.js";
 import { asnLookup } from "../lookups/asn.js";
 import { confineToOutputDir } from "../server/paths.js";
@@ -30,7 +31,7 @@ export function createExpandDomainTool(deps: ToolDeps) {
   return {
     name: "maltego_expand_domain",
     label: "maltego: expand domain",
-    description: "Build a .mtgx graph around a domain (whois + DNS A, AAAA, MX, NS, and TXT records + ASN lookups).",
+    description: "Build a .mtgx graph around a domain (RDAP with WHOIS fallback + DNS A, AAAA, MX, NS, and TXT records + ASN lookups).",
     parameters: Schema,
     execute: async (_id: string, raw: Record<string, unknown>) => {
       const input = raw as Input;
@@ -49,24 +50,35 @@ export function createExpandDomainTool(deps: ToolDeps) {
         }
       };
 
-      const [whois, dns] = await Promise.all([
-        whoisLookup(input.domain, deps.config.lookupTimeoutMs),
+      const [rdap, dns] = await Promise.all([
+        rdapLookup(input.domain, deps.config.lookupTimeoutMs),
         dnsLookup(input.domain, deps.config.lookupTimeoutMs),
       ]);
+      let registration:
+        | { source: "rdap"; data: RdapData }
+        | { source: "whois"; data: WhoisData }
+        | undefined;
+      if (rdap.ok) {
+        registration = { source: "rdap", data: rdap.data };
+      } else {
+        const whois = await whoisLookup(input.domain, deps.config.lookupTimeoutMs);
+        if (whois.ok) registration = { source: "whois", data: whois.data };
+      }
 
-      if (whois.ok) {
-        const w = whois.data;
-        if (w.registrar) {
-          const rE = g.ensureEntity({
-            type: "Phrase",
-            value: `[registrar] ${w.registrar}`,
-            properties: { creationDate: w.creationDate ?? "", expiryDate: w.registryExpiryDate ?? "" },
-          });
-          g.addLink({ from: dE.id, to: rE.id, label: "registered via", properties: {} });
-        }
-        for (const ns of w.nameservers) {
-          addNameserver(ns);
-        }
+      if (registration?.data.registrar) {
+        const registrar = registration.data.registrar;
+        const rE = g.ensureEntity({
+          type: "Phrase",
+          value: `[registrar] ${registrar}`,
+          properties: {
+            creationDate: registration.source === "rdap" ? registration.data.events.registration ?? "" : registration.data.creationDate ?? "",
+            expiryDate: registration.source === "rdap" ? registration.data.events.expiration ?? "" : registration.data.registryExpiryDate ?? "",
+          },
+        });
+        g.addLink({ from: dE.id, to: rE.id, label: "registered via", properties: {} });
+      }
+      if (registration) {
+        for (const ns of registration.data.nameservers) addNameserver(ns);
       }
 
       if (dns.ok) {

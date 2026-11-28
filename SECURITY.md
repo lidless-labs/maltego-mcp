@@ -18,7 +18,7 @@ You should get an acknowledgment within 72 hours. If you do not, please follow u
 ## In scope
 
 - Path traversal, symlink-attack, or arbitrary-write flaws in the graph save/load tools (`maltego_save_graph`, `maltego_load_graph`) or the expanders that write `.mtgx` files.
-- Server-side request forgery or unsafe parsing in the OSINT lookup tools (`maltego_whois`, `maltego_dns`, `maltego_asn`, `maltego_crtsh`).
+- Server-side request forgery or unsafe parsing in the OSINT lookup tools (`maltego_rdap`, `maltego_whois`, `maltego_dns`, `maltego_asn`, `maltego_crtsh`).
 - XML-injection or entity-expansion flaws when authoring or parsing `.mtgx` graphs.
 - Phase B transform code that writes outside its expected directories or executes attacker-controlled input on the Maltego host.
 
@@ -31,7 +31,7 @@ You should get an acknowledgment within 72 hours. If you do not, please follow u
 
 ## A note on the lookup tools
 
-The lookup tools reach out to public OSINT data sources over the network. Treat any value returned by `maltego_whois`, `maltego_dns`, `maltego_asn`, or `maltego_crtsh` as untrusted external input. The tools normalize and validate what they parse, but you should not feed raw lookup output into a shell, a query, or another tool without your own validation.
+The lookup tools reach out to public OSINT data sources over the network. Treat any value returned by `maltego_rdap`, `maltego_whois`, `maltego_dns`, `maltego_asn`, or `maltego_crtsh` as untrusted external input. The tools normalize and validate what they parse, but you should not feed raw lookup output into a shell, a query, or another tool without your own validation.
 
 ## Disclosure
 

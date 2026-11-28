@@ -25,8 +25,8 @@ export function jsonToolResult<T>(details: T): {
   };
 }
 
-/** Render public WHOIS responses as bounded, untrusted data, including keys. */
-export function externalDataToolResult(details: object) {
+/** Render public registration responses as bounded, untrusted data, including keys. */
+export function externalDataToolResult(details: object, source = "public WHOIS") {
   const budget = { chars: 4096, nodes: 128 };
   let truncated = false;
   function text(value: string, maximum = 4096): string {
@@ -56,14 +56,14 @@ export function externalDataToolResult(details: object) {
     }
     return value;
   }
-  const provenance = { source: "public WHOIS", trust: "untrusted", usage: "data-only" } as const;
+  const provenance = { source, trust: "untrusted", usage: "data-only" } as const;
   const bounded = { ...bound(details) as Record<string, unknown>, truncated, provenance };
   // Escape the serialized JSON, rather than values alone, so keys cannot close
   // the marker. JSON escapes preserve the text for clients that parse the JSON.
   const json = JSON.stringify(bounded, null, 2).replace(/[<>&]/g, character =>
     `\\u${character.charCodeAt(0).toString(16).padStart(4, "0")}`);
   return {
-    content: [{ type: "text" as const, text: `<external_data source="public-whois" trust="untrusted" usage="data-only">\n${json}\n</external_data>` }],
+    content: [{ type: "text" as const, text: `<external_data source="${source.toLowerCase().replace(/[^a-z0-9-]/g, "-")}" trust="untrusted" usage="data-only">\n${json}\n</external_data>` }],
     details: bounded,
   };
 }
