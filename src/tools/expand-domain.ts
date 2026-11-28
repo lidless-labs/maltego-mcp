@@ -30,7 +30,7 @@ export function createExpandDomainTool(deps: ToolDeps) {
   return {
     name: "maltego_expand_domain",
     label: "maltego: expand domain",
-    description: "Build a .mtgx graph around a domain (whois + DNS + ASN per A record).",
+    description: "Build a .mtgx graph around a domain (whois + DNS + ASN per A and AAAA record).",
     parameters: Schema,
     execute: async (_id: string, raw: Record<string, unknown>) => {
       const input = raw as Input;
@@ -59,17 +59,22 @@ export function createExpandDomainTool(deps: ToolDeps) {
       }
 
       if (dns.ok) {
-        for (const ip of dns.data.a) {
-          const ipE = g.ensureEntity({ type: "IPv4Address", value: ip, properties: {} });
-          g.addLink({ from: dE.id, to: ipE.id, label: "A record", properties: {} });
-          const asn = await asnLookup(ip, deps.config.lookupTimeoutMs);
-          if (asn.ok) {
-            const asE = g.ensureEntity({
-              type: "AS",
-              value: String(asn.data.asn),
-              properties: { organization: asn.data.organization ?? "" },
-            });
-            g.addLink({ from: ipE.id, to: asE.id, label: "AS", properties: {} });
+        for (const [addresses, type, label] of [
+          [dns.data.a, "IPv4Address", "A record"],
+          [dns.data.aaaa, "IPv6Address", "AAAA record"],
+        ] as const) {
+          for (const ip of addresses) {
+            const ipE = g.ensureEntity({ type, value: ip, properties: {} });
+            g.addLink({ from: dE.id, to: ipE.id, label, properties: {} });
+            const asn = await asnLookup(ip, deps.config.lookupTimeoutMs);
+            if (asn.ok) {
+              const asE = g.ensureEntity({
+                type: "AS",
+                value: String(asn.data.asn),
+                properties: { organization: asn.data.organization ?? "" },
+              });
+              g.addLink({ from: ipE.id, to: asE.id, label: "AS", properties: {} });
+            }
           }
         }
       }

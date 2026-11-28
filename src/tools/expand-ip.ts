@@ -1,4 +1,5 @@
 import { Type, type Static } from "@sinclair/typebox";
+import { isIP } from "node:net";
 import { z } from "zod";
 import type { GraphRegistry } from "../server/registry.js";
 import type { MaltegoConfig } from "../config.js";
@@ -33,7 +34,8 @@ export function createExpandIpTool(deps: ToolDeps) {
     execute: async (_id: string, raw: Record<string, unknown>) => {
       const input = raw as Input;
       const g = deps.registry.create(`expand-ip-${input.ip}`);
-      const ipE = g.addEntity({ type: "IPv4Address", value: input.ip, properties: {} });
+      const ipType = isIP(input.ip) === 6 ? "IPv6Address" : "IPv4Address";
+      const ipE = g.addEntity({ type: ipType, value: input.ip, properties: {} });
 
       const asn = await asnLookup(input.ip, deps.config.lookupTimeoutMs);
       if (asn.ok) {
