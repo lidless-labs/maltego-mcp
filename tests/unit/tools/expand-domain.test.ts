@@ -9,6 +9,9 @@ import { resolveConfig } from "../../../src/config.js";
 vi.mock("../../../src/lookups/whois.js", () => ({
   whoisLookup: vi.fn().mockResolvedValue({ ok: true, data: { domain: "example.com", raw: "", registrar: "X", nameservers: ["NS1.Example.COM."] } }),
 }));
+vi.mock("../../../src/lookups/rdap.js", () => ({
+  rdapLookup: vi.fn().mockResolvedValue({ ok: false, error: "RDAP unavailable", retriable: true }),
+}));
 vi.mock("../../../src/lookups/dns.js", () => ({
   dnsLookup: vi.fn().mockResolvedValue({ ok: true, data: { domain: "example.com", a: ["192.0.2.1"], aaaa: ["2001:db8::1"], mx: [{ exchange: "mail.example.com", priority: 10 }, { exchange: "MAIL.EXAMPLE.COM.", priority: 10 }], ns: ["ns1.example.com", "ns2.example.com"], txt: ["v=spf1 example", "v=spf1 example"] } }),
 }));
@@ -18,6 +21,7 @@ vi.mock("../../../src/lookups/asn.js", () => ({
 
 import { createExpandDomainTool } from "../../../src/tools/expand-domain.js";
 import { whoisLookup } from "../../../src/lookups/whois.js";
+import { rdapLookup } from "../../../src/lookups/rdap.js";
 import { dnsLookup } from "../../../src/lookups/dns.js";
 import { asnLookup } from "../../../src/lookups/asn.js";
 
@@ -25,6 +29,11 @@ describe("expand-domain tool", () => {
   let tmp: string;
   beforeEach(async () => {
     tmp = await mkdtemp(join(tmpdir(), "maltego-mcp-test-"));
+    vi.mocked(whoisLookup).mockReset().mockResolvedValue({
+      ok: true,
+      data: { domain: "example.com", raw: "", registrar: "X", nameservers: ["ns1.example.com"] },
+    });
+    vi.mocked(rdapLookup).mockReset().mockResolvedValue({ ok: false, error: "RDAP unavailable", retriable: true });
     vi.mocked(asnLookup).mockReset().mockResolvedValue({
       ok: true,
       data: {
@@ -50,6 +59,7 @@ describe("expand-domain tool", () => {
     expect(res.details.entityCount).toBeGreaterThan(2);
     expect(res.details.linkCount).toBeGreaterThan(0);
     expect(vi.mocked(whoisLookup)).toHaveBeenCalledWith("example.com", 7777);
+    expect(vi.mocked(rdapLookup)).toHaveBeenCalledWith("example.com", 7777);
     expect(vi.mocked(dnsLookup)).toHaveBeenCalledWith("example.com", 7777);
     expect(vi.mocked(asnLookup)).toHaveBeenCalledWith("192.0.2.1", 7777);
     expect(vi.mocked(asnLookup)).toHaveBeenCalledWith("2001:db8::1", 7777);
@@ -103,6 +113,34 @@ describe("expand-domain tool", () => {
     const phrases = graph.allEntities().filter((entity) => entity.type === "maltego.Phrase" && /^\d/.test(entity.value));
     expect(phrases).toHaveLength(10);
     expect(phrases.every((entity) => entity.value.length === 200)).toBe(true);
+  });
+
+  it("uses RDAP registration dates without calling WHOIS when RDAP succeeds", async () => {
+    vi.mocked(rdapLookup).mockResolvedValueOnce({
+      ok: true,
+      data: {
+        handle: "EXAMPLE-COM",
+        status: [],
+        registrar: "RDAP Registrar",
+        nameservers: ["NS1.Example.COM."],
+        events: { registration: "2020-01-02", expiration: "2030-01-02" },
+        entities: [],
+      },
+    });
+    const path = join(tmp, "rdap.mtgx");
+    const tool = createExpandDomainTool({
+      registry: new GraphRegistry(),
+      config: resolveConfig({ pluginConfig: { outputDir: tmp, lookupTimeoutMs: 7777 } }),
+    });
+
+    await tool.execute("t", { domain: "example.com", outputPath: path });
+
+    expect(whoisLookup).not.toHaveBeenCalled();
+    const graph = await readMtgxFile(path, "loaded");
+    const registrar = graph.allEntities().find((entity) => entity.value === "[registrar] RDAP Registrar");
+    expect(registrar?.properties).toMatchObject({ creationDate: "2020-01-02", expiryDate: "2030-01-02" });
+    expect(graph.allEntities().filter((entity) => entity.type === "maltego.NSRecord" && entity.value === "ns1.example.com")).toHaveLength(1);
+    expect(graph.allLinks().filter((link) => link.label === "uses NS" && graph.getEntity(link.to)?.value === "ns1.example.com")).toHaveLength(1);
   });
 
   it("does not add an AS entity when the ASN lookup fails", async () => {

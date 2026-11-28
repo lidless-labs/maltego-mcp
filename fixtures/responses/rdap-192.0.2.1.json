@@ -1,0 +1,12 @@
+{
+  "objectClassName": "ip network",
+  "handle": "NET-192-0-2-0-1",
+  "startAddress": "192.0.2.0",
+  "endAddress": "192.0.2.255",
+  "ipVersion": "v4",
+  "name": "TEST-NET-1",
+  "country": "ZZ",
+  "cidr0_cidrs": [{ "v4prefix": "192.0.2.0", "length": 24 }],
+  "status": ["active"],
+  "entities": []
+}

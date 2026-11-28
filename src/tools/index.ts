@@ -4,6 +4,7 @@ import { createAddLinkTool } from "./add-link.js";
 import { createSaveGraphTool } from "./save-graph.js";
 import { createLoadGraphTool } from "./load-graph.js";
 import { createWhoisTool } from "./whois.js";
+import { createRdapTool } from "./rdap.js";
 import { createDnsTool } from "./dns.js";
 import { createAsnTool } from "./asn.js";
 import { createCrtshTool } from "./crtsh.js";
@@ -19,6 +20,7 @@ export {
   createSaveGraphTool,
   createLoadGraphTool,
   createWhoisTool,
+  createRdapTool,
   createDnsTool,
   createAsnTool,
   createCrtshTool,
@@ -35,6 +37,7 @@ export const ALL_TOOL_FACTORIES = [
   createSaveGraphTool,
   createLoadGraphTool,
   createWhoisTool,
+  createRdapTool,
   createDnsTool,
   createAsnTool,
   createCrtshTool,
@@ -52,6 +55,7 @@ import { mcpInputShape as addLinkShape } from "./add-link.js";
 import { mcpInputShape as saveGraphShape } from "./save-graph.js";
 import { mcpInputShape as loadGraphShape } from "./load-graph.js";
 import { mcpInputShape as whoisShape } from "./whois.js";
+import { mcpInputShape as rdapShape } from "./rdap.js";
 import { mcpInputShape as dnsShape } from "./dns.js";
 import { mcpInputShape as asnShape } from "./asn.js";
 import { mcpInputShape as crtshShape } from "./crtsh.js";
@@ -67,6 +71,7 @@ export const MCP_INPUT_SHAPES: Record<string, Record<string, unknown>> = {
   maltego_save_graph: saveGraphShape,
   maltego_load_graph: loadGraphShape,
   maltego_whois: whoisShape,
+  maltego_rdap: rdapShape,
   maltego_dns: dnsShape,
   maltego_asn: asnShape,
   maltego_crtsh: crtshShape,

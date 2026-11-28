@@ -7,7 +7,7 @@ export default definePluginEntry({
   id: "maltego",
   name: "Maltego",
   description:
-    "Author Maltego .mtgx graph files and run primitive OSINT lookups (whois / DNS / ASN / crt.sh) from inside OpenClaw. Phase A only; Phase B in-Maltego transforms ship as a separate .mtz import.",
+    "Author Maltego .mtgx graph files and run primitive OSINT lookups (RDAP / WHOIS / DNS / ASN / crt.sh) from inside OpenClaw. Phase A only; Phase B in-Maltego transforms ship as a separate .mtz import.",
   register(api) {
     if (api.registrationMode !== "full") return;
     const config = resolveConfig({ pluginConfig: api.pluginConfig });

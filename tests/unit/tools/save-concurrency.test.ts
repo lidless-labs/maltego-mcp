@@ -11,6 +11,7 @@ import { createBuildIocGraphTool } from "../../../src/tools/build-ioc-graph.js";
 
 vi.mock("../../../src/lookups/dns.js", () => ({ dnsLookup: vi.fn(async () => ({ ok: false })) }));
 vi.mock("../../../src/lookups/whois.js", () => ({ whoisLookup: vi.fn(async () => ({ ok: false })) }));
+vi.mock("../../../src/lookups/rdap.js", () => ({ rdapLookup: vi.fn(async () => ({ ok: false })) }));
 vi.mock("../../../src/lookups/asn.js", () => ({ asnLookup: vi.fn(async () => ({ ok: false })) }));
 
 const cases = [
