@@ -1,3 +1,4 @@
+<!-- content-guard: allow infrastructure/private-hostname file -->
 # maltego-mcp transforms (Phase B)
 
 Python TRX transforms bundled into a `.mtz` that adds right-click pivots in
