@@ -97,12 +97,12 @@ maltego-mcp registers **13 MCP tools**, verified against `src/tools/index.ts`:
 **Primitive lookups**
 - `maltego_whois(domain)` — registrar, nameservers, dates
 - `maltego_dns(domain)` — A/AAAA/MX/NS/TXT
-- `maltego_asn(ip)` — Team Cymru ASN, prefix, country, org
+- `maltego_asn(ip)` — Team Cymru ASN, prefix, country, org for IPv4 and IPv6
 - `maltego_crtsh(domain, limit?)` — certificate transparency entries, sorted newest first and deduplicated by certificate ID; `limit` defaults to 200 and accepts 1–1000, with `total` and `truncated` metadata
 
 **Convenience expanders**
 - `maltego_expand_ip(ip, outputPath, overwrite?)` — IP + ASN + netblock, saved as `.mtgx`
-- `maltego_expand_domain(domain, outputPath, overwrite?)` — domain + whois + DNS + ASN per A record
+- `maltego_expand_domain(domain, outputPath, overwrite?)` — domain + whois + DNS + ASN per A and AAAA record
 - `maltego_expand_hash(hash, outputPath, algorithm?, overwrite?)` — hash entity (extend in later versions)
 - `maltego_build_ioc_graph(ioc, outputPath, ...)` — one IOC plus enrichment summaries from other MCPs, saved as `.mtgx`
 
@@ -170,7 +170,7 @@ Both env vars are optional.
 | Variable | Default | Description |
 |---|---|---|
 | `MALTEGO_MCP_OUTPUT_DIR` | `~/MaltegoGraphs` | Default output directory for `.mtgx` files |
-| `MALTEGO_MCP_LOOKUP_TIMEOUT_MS` | `30000` | Per-lookup timeout in ms (currently applied to `crt.sh` only; `whois`, `dns`, `asn` use library defaults) |
+| `MALTEGO_MCP_LOOKUP_TIMEOUT_MS` | `30000` | Per-lookup timeout in ms for whois, DNS, ASN, and crt.sh lookups |
 
 ### Claude Desktop
 

@@ -5,7 +5,7 @@ import { resolveConfig } from "../../../src/config.js";
 vi.mock("../../../src/lookups/asn.js", () => ({
   asnLookup: vi.fn().mockResolvedValue({
     ok: true,
-    data: { ip: "1.2.3.4", asn: 64512, prefix: "1.2.3.0/24", country: "US", registry: "arin", allocated: "2020-01-01", organization: "Test" },
+    data: { ip: "192.0.2.1", asn: 64496, prefix: "192.0.2.0/24", country: "ZZ", registry: "TEST", allocated: "2020-01-01", organization: "Test" },
   }),
 }));
 
@@ -16,11 +16,11 @@ describe("asn tool", () => {
   it("delegates to asnLookup", async () => {
     const config = resolveConfig({ pluginConfig: { lookupTimeoutMs: 7777 } });
     const tool = createAsnTool({ registry: new GraphRegistry(), config });
-    const res = await tool.execute("t", { ip: "1.2.3.4" });
-    expect(vi.mocked(asnLookup)).toHaveBeenCalledWith("1.2.3.4", 7777);
+    const res = await tool.execute("t", { ip: "192.0.2.1" });
+    expect(vi.mocked(asnLookup)).toHaveBeenCalledWith("192.0.2.1", 7777);
     expect(res.details.ok).toBe(true);
     if (res.details.ok) {
-      expect(res.details.data.asn).toBe(64512);
+      expect(res.details.data.asn).toBe(64496);
     }
   });
 });
