@@ -5,6 +5,8 @@ import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { resolveConfig } from "../config.js";
 import { GraphRegistry } from "./registry.js";
 import { ALL_TOOL_FACTORIES, MCP_INPUT_SHAPES } from "../tools/index.js";
+import { createGetGraphTool } from "../tools/get-graph.js";
+import { createListGraphsTool } from "../tools/list-graphs.js";
 import { toToolResponse } from "./errors.js";
 
 import pkg from "../../package.json" with { type: "json" };
@@ -17,7 +19,7 @@ export async function serve(): Promise<void> {
 
   const server = new McpServer({ name: "maltego-mcp", version: pkg.version });
 
-  for (const factory of ALL_TOOL_FACTORIES) {
+  for (const factory of [...ALL_TOOL_FACTORIES, createListGraphsTool, createGetGraphTool]) {
     const tool = factory(deps);
     const shape = MCP_INPUT_SHAPES[tool.name];
     if (!shape) {

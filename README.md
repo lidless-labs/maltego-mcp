@@ -85,7 +85,7 @@ Restart the client and the `maltego_*` tools appear. From a source checkout, poi
 
 ## Tools (Phase A)
 
-maltego-mcp registers **16 MCP tools** through `src/tools/index.ts`.
+The stdio server registers **16 tools**. The OpenClaw plugin registers **14 tools**.
 
 **Graph authoring**
 - `maltego_create_graph(name)` — returns `graphId`
@@ -94,12 +94,12 @@ maltego-mcp registers **16 MCP tools** through `src/tools/index.ts`.
 - `maltego_save_graph(graphId, path, overwrite?)` — writes `.mtgx`
 - `maltego_load_graph(path)` — parses an existing `.mtgx` into a new handle
 
-**Graph inspection**
+**Graph inspection (stdio only)**
 
 - `maltego_list_graphs()` lists open handles with their names, entity counts, and link counts.
 - `maltego_get_graph(graphId, entityOffset?, entityLimit?, linkOffset?, linkLimit?, type?)` reads entities and links from an open handle.
 
-Graph handles belong to the server or plugin session that created or loaded them.
+Stdio graph handles belong to the connection that created or loaded them.
 Entity and link pages have separate zero-based offsets. Each limit defaults to
 100 and accepts integers from 1 to 500. The optional `type` filter accepts
 `Domain` or `maltego.Domain`, for example, and applies before entity paging.

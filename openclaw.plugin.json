@@ -9,8 +9,6 @@
       "maltego_add_link",
       "maltego_save_graph",
       "maltego_load_graph",
-      "maltego_list_graphs",
-      "maltego_get_graph",
       "maltego_whois",
       "maltego_rdap",
       "maltego_dns",

@@ -29,6 +29,14 @@ class RecordingTransport extends StdioClientTransport {
   }
 }
 
+async function call(client: Client, name: string, args: Record<string, unknown>) {
+  const result = await client.callTool({ name, arguments: args }, undefined, { timeout: 5_000 });
+  expect(result.isError, JSON.stringify(result)).not.toBe(true);
+  const content = result.content as Array<{ type: string; text: string }>;
+  expect(content[0].type).toBe("text");
+  return JSON.parse(content[0].text);
+}
+
 async function assertNativeGraph(path: string, values: Record<string, string>) {
   const zip = await JSZip.loadAsync(await readFile(path));
   const xml = await zip.file("Graphs/Graph1.graphml")!.async("string");
@@ -93,33 +101,26 @@ describe("built MCP entrypoints", () => {
     transport.stderr!.on("data", (chunk) => { stderr += chunk.toString(); });
     const client = new Client({ name: "entrypoint-regression", version: "1.0.0" });
 
-    async function call(name: string, args: Record<string, unknown>) {
-      const result = await client.callTool({ name, arguments: args }, undefined, { timeout: 5_000 });
-      expect(result.isError, JSON.stringify(result)).not.toBe(true);
-      const content = result.content as Array<{ type: string; text: string }>;
-      expect(content[0].type).toBe("text");
-      return JSON.parse(content[0].text);
-    }
-
     try {
       await client.connect(transport, { timeout: 5_000 });
       const { tools } = await client.listTools();
+      expect(tools).toHaveLength(16);
       expect(tools.map((tool) => tool.name)).toEqual(expect.arrayContaining([
         "maltego_get_graph", "maltego_list_graphs",
       ]));
-      const { graphId } = await call("maltego_create_graph", { name: "entrypoint regression" });
-      const domain = await call("maltego_add_entity", { graphId, type: "Domain", value: "example.com" });
-      const ip = await call("maltego_add_entity", { graphId, type: "IPv4Address", value: "203.0.113.10" });
-      await call("maltego_add_entity", { graphId, type: "Phrase", value: "example note" });
-      await call("maltego_add_link", { graphId, from: domain.entityId, to: ip.entityId, label: "resolves" });
-      const saved = await call("maltego_save_graph", { graphId, path: "graph.mtgx" });
+      const { graphId } = await call(client, "maltego_create_graph", { name: "entrypoint regression" });
+      const domain = await call(client, "maltego_add_entity", { graphId, type: "Domain", value: "example.com" });
+      const ip = await call(client, "maltego_add_entity", { graphId, type: "IPv4Address", value: "203.0.113.10" });
+      await call(client, "maltego_add_entity", { graphId, type: "Phrase", value: "example note" });
+      await call(client, "maltego_add_link", { graphId, from: domain.entityId, to: ip.entityId, label: "resolves" });
+      const saved = await call(client, "maltego_save_graph", { graphId, path: "graph.mtgx" });
       expect(saved).toMatchObject({ entityCount: 3, linkCount: 1 });
-      const loaded = await call("maltego_load_graph", { path: "graph.mtgx" });
+      const loaded = await call(client, "maltego_load_graph", { path: "graph.mtgx" });
       expect(loaded).toMatchObject({ entityCount: 3, linkCount: 1 });
-      expect(await call("maltego_list_graphs", {})).toContainEqual(expect.objectContaining({
+      expect(await call(client, "maltego_list_graphs", {})).toContainEqual(expect.objectContaining({
         graphId: loaded.graphId, entityCount: 3, linkCount: 1,
       }));
-      expect(await call("maltego_get_graph", { graphId: loaded.graphId, entityLimit: 1 })).toMatchObject({
+      expect(await call(client, "maltego_get_graph", { graphId: loaded.graphId, entityLimit: 1 })).toMatchObject({
         totalEntities: 3,
         totalLinks: 1,
         truncated: true,
@@ -134,12 +135,12 @@ describe("built MCP entrypoints", () => {
       });
       expect(getError.isError).toBe(true);
       expect(getError).toEqual(addError);
-      await call("maltego_save_graph", { graphId: loaded.graphId, path: "reloaded.mtgx" });
+      await call(client, "maltego_save_graph", { graphId: loaded.graphId, path: "reloaded.mtgx" });
       await assertNativeGraph(join(outputDir, "graph.mtgx"), {
         fqdn: "example.com", "ipv4-address": "203.0.113.10", text: "example note",
       });
 
-      await call("maltego_build_ioc_graph", {
+      await call(client, "maltego_build_ioc_graph", {
         ioc: { type: "Domain", value: "example.com" },
         outputPath: "ioc.mtgx", notes: ["example IOC note"],
       });
@@ -158,6 +159,61 @@ describe("built MCP entrypoints", () => {
     const ids = responses.map((message) => "id" in message ? message.id : undefined);
     expect(new Set(ids).size).toBe(ids.length);
   });
+
+  it("starts a new stdio connection with no graph handles from the closed connection", async () => {
+    const outputDir = await mkdtemp(join(buildDir, "reconnect-"));
+    async function connect() {
+      const client = new Client({ name: "stdio-reconnect-fixture", version: "1.0.0" });
+      const transport = new StdioClientTransport({
+        command: process.execPath,
+        args: [join(buildDir, "mcp-bin.js")],
+        env: { MALTEGO_MCP_OUTPUT_DIR: outputDir },
+        stderr: "ignore",
+      });
+      await client.connect(transport, { timeout: 5_000 });
+      return client;
+    }
+
+    const path = "fixture.mtgx";
+    const first = await connect();
+    let originalId: string;
+    let loadedId: string;
+    try {
+      const original = await call(first, "maltego_create_graph", { name: "Fixture" });
+      originalId = original.graphId;
+      await call(first, "maltego_add_entity", { graphId: originalId, type: "Phrase", value: "fixture note" });
+      await call(first, "maltego_save_graph", { graphId: originalId, path });
+      const loaded = await call(first, "maltego_load_graph", { path });
+      loadedId = loaded.graphId;
+      expect(await call(first, "maltego_get_graph", { graphId: loadedId })).toMatchObject({
+        graphId: loadedId,
+        entities: [{ entityId: "e-1", type: "maltego.Phrase", value: "fixture note" }],
+      });
+    } finally {
+      await first.close();
+    }
+
+    const second = await connect();
+    try {
+      expect(await call(second, "maltego_list_graphs", {})).toEqual([]);
+      for (const graphId of [originalId, loadedId]) {
+        const result = await second.callTool({
+          name: "maltego_get_graph", arguments: { graphId },
+        }, undefined, { timeout: 5_000 });
+        expect(result.isError).toBe(true);
+        expect(result.content).toEqual([{
+          type: "text",
+          text: expect.stringContaining(`unknown graphId: ${graphId}`),
+        }]);
+      }
+      const reopened = await call(second, "maltego_load_graph", { path });
+      expect(await call(second, "maltego_list_graphs", {})).toEqual([
+        { graphId: reopened.graphId, name: "imported", entityCount: 1, linkCount: 0 },
+      ]);
+    } finally {
+      await second.close();
+    }
+  }, 15_000);
 
   it("importing the server bundle does not start a transport", async () => {
     const script = `const server = await import(${JSON.stringify(pathToFileURL(join(buildDir, "mcp-server.js")).href)}); console.log(typeof server.serve);`;

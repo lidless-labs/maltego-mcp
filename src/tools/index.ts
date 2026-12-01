@@ -3,8 +3,6 @@ import { createAddEntityTool } from "./add-entity.js";
 import { createAddLinkTool } from "./add-link.js";
 import { createSaveGraphTool } from "./save-graph.js";
 import { createLoadGraphTool } from "./load-graph.js";
-import { createListGraphsTool } from "./list-graphs.js";
-import { createGetGraphTool } from "./get-graph.js";
 import { createWhoisTool } from "./whois.js";
 import { createRdapTool } from "./rdap.js";
 import { createDnsTool } from "./dns.js";
@@ -21,8 +19,6 @@ export {
   createAddLinkTool,
   createSaveGraphTool,
   createLoadGraphTool,
-  createListGraphsTool,
-  createGetGraphTool,
   createWhoisTool,
   createRdapTool,
   createDnsTool,
@@ -34,23 +30,17 @@ export {
   createBuildIocGraphTool,
 };
 
-export const LOOKUP_TOOL_FACTORIES = [
-  createWhoisTool,
-  createRdapTool,
-  createDnsTool,
-  createAsnTool,
-  createCrtshTool,
-] as const;
-
 export const ALL_TOOL_FACTORIES = [
   createCreateGraphTool,
   createAddEntityTool,
   createAddLinkTool,
   createSaveGraphTool,
   createLoadGraphTool,
-  createListGraphsTool,
-  createGetGraphTool,
-  ...LOOKUP_TOOL_FACTORIES,
+  createWhoisTool,
+  createRdapTool,
+  createDnsTool,
+  createAsnTool,
+  createCrtshTool,
   createExpandIpTool,
   createExpandDomainTool,
   createExpandHashTool,
