@@ -103,6 +103,10 @@ describe("built MCP entrypoints", () => {
 
     try {
       await client.connect(transport, { timeout: 5_000 });
+      const { tools } = await client.listTools();
+      expect(tools.map((tool) => tool.name)).toEqual(expect.arrayContaining([
+        "maltego_get_graph", "maltego_list_graphs",
+      ]));
       const { graphId } = await call("maltego_create_graph", { name: "entrypoint regression" });
       const domain = await call("maltego_add_entity", { graphId, type: "Domain", value: "example.com" });
       const ip = await call("maltego_add_entity", { graphId, type: "IPv4Address", value: "203.0.113.10" });
@@ -112,6 +116,24 @@ describe("built MCP entrypoints", () => {
       expect(saved).toMatchObject({ entityCount: 3, linkCount: 1 });
       const loaded = await call("maltego_load_graph", { path: "graph.mtgx" });
       expect(loaded).toMatchObject({ entityCount: 3, linkCount: 1 });
+      expect(await call("maltego_list_graphs", {})).toContainEqual(expect.objectContaining({
+        graphId: loaded.graphId, entityCount: 3, linkCount: 1,
+      }));
+      expect(await call("maltego_get_graph", { graphId: loaded.graphId, entityLimit: 1 })).toMatchObject({
+        totalEntities: 3,
+        totalLinks: 1,
+        truncated: true,
+        entities: [{ entityId: "e-1", type: "maltego.Domain", value: "example.com" }],
+        links: [{ linkId: "l-1", from: "e-1", to: "e-2", label: "resolves" }],
+      });
+      const unknownHandle = { graphId: "g-missing" };
+      const getError = await client.callTool({ name: "maltego_get_graph", arguments: unknownHandle });
+      const addError = await client.callTool({
+        name: "maltego_add_entity",
+        arguments: { ...unknownHandle, type: "Phrase", value: "example note" },
+      });
+      expect(getError.isError).toBe(true);
+      expect(getError).toEqual(addError);
       await call("maltego_save_graph", { graphId: loaded.graphId, path: "reloaded.mtgx" });
       await assertNativeGraph(join(outputDir, "graph.mtgx"), {
         fqdn: "example.com", "ipv4-address": "203.0.113.10", text: "example note",
@@ -132,7 +154,7 @@ describe("built MCP entrypoints", () => {
     expect(stderr.split("\n").filter((line) => line.includes(" ready (output dir:")))
       .toEqual([`maltego-mcp ${pkg.version} ready (output dir: ${outputDir})`]);
     const responses = transport.messages.filter((message) => "id" in message && !("method" in message));
-    expect(responses).toHaveLength(10); // initialize + nine tool calls
+    expect(responses).toHaveLength(15); // initialize + tools/list + thirteen tool calls
     const ids = responses.map((message) => "id" in message ? message.id : undefined);
     expect(new Set(ids).size).toBe(ids.length);
   });

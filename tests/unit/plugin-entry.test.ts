@@ -9,6 +9,7 @@ vi.mock("openclaw/plugin-sdk/plugin-entry", () => ({
 }));
 
 import pluginEntry from "../../index.js";
+import manifest from "../../openclaw.plugin.json" with { type: "json" };
 
 describe("OpenClaw plugin entry", () => {
   it("declares the expected id and name", () => {
@@ -16,7 +17,7 @@ describe("OpenClaw plugin entry", () => {
     expect(pluginEntry.name).toBe("Maltego");
   });
 
-  it("register() with full mode wires 14 tools", () => {
+  it("register() with full mode wires all 16 tools declared in the manifest", () => {
     const registered: Array<{ name: string }> = [];
     const fakeApi = {
       registrationMode: "full" as const,
@@ -24,9 +25,11 @@ describe("OpenClaw plugin entry", () => {
       registerTool: (t: { name: string }) => { registered.push(t); },
     };
     pluginEntry.register(fakeApi as unknown as Parameters<typeof pluginEntry.register>[0]);
-    expect(registered.length).toBe(14);
-    expect(registered.map((t) => t.name).sort()).toContain("maltego_create_graph");
-    expect(registered.map((t) => t.name).sort()).toContain("maltego_rdap");
+    const names = registered.map((tool) => tool.name).sort();
+    expect(names).toHaveLength(16);
+    expect(names).toEqual([...manifest.contracts.tools].sort());
+    expect(names).toContain("maltego_list_graphs");
+    expect(names).toContain("maltego_get_graph");
   });
 
   it("register() with discovery mode wires zero tools", () => {

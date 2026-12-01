@@ -85,7 +85,7 @@ Restart the client and the `maltego_*` tools appear. From a source checkout, poi
 
 ## Tools (Phase A)
 
-maltego-mcp registers **14 MCP tools**, verified against `src/tools/index.ts`:
+maltego-mcp registers **16 MCP tools** through `src/tools/index.ts`.
 
 **Graph authoring**
 - `maltego_create_graph(name)` — returns `graphId`
@@ -93,6 +93,20 @@ maltego-mcp registers **14 MCP tools**, verified against `src/tools/index.ts`:
 - `maltego_add_link(graphId, from, to, label?, properties?)` — returns `linkId`
 - `maltego_save_graph(graphId, path, overwrite?)` — writes `.mtgx`
 - `maltego_load_graph(path)` — parses an existing `.mtgx` into a new handle
+
+**Graph inspection**
+
+- `maltego_list_graphs()` lists open handles with their names, entity counts, and link counts.
+- `maltego_get_graph(graphId, entityOffset?, entityLimit?, linkOffset?, linkLimit?, type?)` reads entities and links from an open handle.
+
+Graph handles belong to the server or plugin session that created or loaded them.
+Entity and link pages have separate zero-based offsets. Each limit defaults to
+100 and accepts integers from 1 to 500. The optional `type` filter accepts
+`Domain` or `maltego.Domain`, for example, and applies before entity paging.
+`totalEntities` counts matching entities and `totalLinks` counts all links in
+the graph. Links may reference entities outside the returned entity page.
+`truncated` is true when either page has more rows after it. To continue a
+page, advance its offset by the number of rows it returned.
 
 **Primitive lookups**
 - `maltego_whois(domain)` — registrar, nameservers, dates

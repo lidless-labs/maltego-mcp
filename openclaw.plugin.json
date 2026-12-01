@@ -2,6 +2,26 @@
   "id": "maltego",
   "name": "Maltego",
   "description": "Author Maltego .mtgx graph files and run primitive OSINT lookups (RDAP / WHOIS / DNS / ASN / crt.sh) from inside OpenClaw. Phase A only; Phase B in-Maltego transforms ship as a separate .mtz import.",
+  "contracts": {
+    "tools": [
+      "maltego_create_graph",
+      "maltego_add_entity",
+      "maltego_add_link",
+      "maltego_save_graph",
+      "maltego_load_graph",
+      "maltego_list_graphs",
+      "maltego_get_graph",
+      "maltego_whois",
+      "maltego_rdap",
+      "maltego_dns",
+      "maltego_asn",
+      "maltego_crtsh",
+      "maltego_expand_ip",
+      "maltego_expand_domain",
+      "maltego_expand_hash",
+      "maltego_build_ioc_graph"
+    ]
+  },
   "configSchema": {
     "type": "object",
     "additionalProperties": false,
