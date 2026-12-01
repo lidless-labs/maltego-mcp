@@ -192,9 +192,13 @@ function addOmittedNode(
   reason = "maxItemsPerSection limit",
 ): void {
   if (omitted <= 0) return;
+  const label = `[${section}] ${omitted} more result${omitted === 1 ? "" : "s"} omitted`;
+  const used = new Set(graph.allEntities().filter(entity => entity.type === "maltego.Phrase").map(entity => entity.value));
+  let value = label;
+  for (let suffix = 2; used.has(value); suffix++) value = `${label} (${suffix})`;
   const node = graph.addEntity({
     type: "Phrase",
-    value: `[${section}] ${omitted} more result${omitted === 1 ? "" : "s"} omitted`,
+    value,
     properties: { reason },
     position: { x, y },
   });

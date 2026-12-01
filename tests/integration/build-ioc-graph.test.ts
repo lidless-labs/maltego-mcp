@@ -115,4 +115,31 @@ describe("integration: build IOC graph", () => {
       await rm(tmp, { recursive: true, force: true });
     }
   });
+
+  it("preserves source records whose title matches an omission marker", async () => {
+    const tmp = await mkdtemp(join(tmpdir(), "maltego-ioc-graph-"));
+    try {
+      const registry = new GraphRegistry();
+      const tool = createBuildIocGraphTool({ registry, config: { outputDir: tmp, lookupTimeoutMs: 30000 } });
+      const title = "1 more result omitted";
+      const repeated = [{ id: 7, title }, { id: 7, title: "Renamed" }];
+      const result = await tool.execute("soc", {
+        ioc: { type: "Domain", value: "example.invalid" },
+        outputPath: "ioc.mtgx",
+        mispEvents: repeated,
+        thehiveCases: repeated,
+      });
+
+      const restored = await readMtgxFile(result.details.path, "restored");
+      const entities = restored.allEntities();
+      expect(entities.filter(entity => entity.properties.platform).map(entity => entity.value))
+        .toEqual(["[MISP] 1 more result omitted", "[TheHive] 1 more result omitted"]);
+      const omissionTargets = restored.allLinks().filter(link => link.label === "omitted").map(link => link.to);
+      expect(omissionTargets).toHaveLength(2);
+      expect(omissionTargets.map(id => restored.getEntity(id)?.value))
+        .toEqual(["[MISP] 1 more result omitted (2)", "[TheHive] 1 more result omitted (2)"]);
+    } finally {
+      await rm(tmp, { recursive: true, force: true });
+    }
+  });
 });
