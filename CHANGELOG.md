@@ -4,6 +4,7 @@
 
 ### Added
 
+- Add `maltego_list_graphs` to list graph handles in the active stdio connection and `maltego_get_graph` to read entities and links with independent pagination and an optional entity type filter. The stdio server offers 16 tools and the OpenClaw plugin offers 14.
 - Add `maltego_rdap` for normalized domain and IP registration data, and use RDAP with WHOIS fallback in domain expansion. RDAP requests go only to public HTTPS hosts on the default port, follow at most three revalidated redirects, share one deadline per lookup, and accept bounded JSON responses. Registration dates, nameservers and registrar names are validated before they reach a graph.
 - Include MX, DNS nameserver, IPv6, and capped TXT records in expanded domain graphs using their standard Maltego entity types.
 - Maintainer-health docs: `SECURITY.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, GitHub issue forms (`bug`, `feature`, `config`), and a pull-request template with a no-PII / content-guard checkbox.
