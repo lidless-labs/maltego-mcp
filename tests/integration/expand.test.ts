@@ -6,6 +6,10 @@ import { GraphRegistry } from "../../src/server/registry.js";
 import { createExpandDomainTool } from "../../src/tools/index.js";
 import { dnsLookup } from "../../src/lookups/dns.js";
 
+vi.mock("../../src/lookups/rdap.js", () => ({
+  rdapLookup: vi.fn().mockResolvedValue({ ok: false, error: "RDAP unavailable in fixture", retriable: true }),
+}));
+
 vi.mock("../../src/lookups/whois.js", () => ({
   whoisLookup: vi.fn().mockResolvedValue({
     ok: true,
