@@ -2,8 +2,18 @@ declare module "openclaw/plugin-sdk/plugin-entry" {
   export interface PluginEntryApi {
     registrationMode: "full" | "discovery";
     pluginConfig: Record<string, unknown>;
-    registerTool(tool: AnyAgentTool): void;
+    registerTool(
+      tool: AnyAgentTool | OpenClawPluginToolFactory,
+      options?: { name?: string; names?: string[]; workspaceAccess?: boolean | "execute" },
+    ): void;
   }
+  export interface OpenClawPluginToolContext {
+    sessionId?: string;
+    sessionKey?: string;
+  }
+  export type OpenClawPluginToolFactory = (
+    context: OpenClawPluginToolContext,
+  ) => AnyAgentTool | AnyAgentTool[] | null | undefined;
   export interface PluginEntryDef {
     id: string;
     name: string;

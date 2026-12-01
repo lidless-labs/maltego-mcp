@@ -34,6 +34,14 @@ export {
   createBuildIocGraphTool,
 };
 
+export const LOOKUP_TOOL_FACTORIES = [
+  createWhoisTool,
+  createRdapTool,
+  createDnsTool,
+  createAsnTool,
+  createCrtshTool,
+] as const;
+
 export const ALL_TOOL_FACTORIES = [
   createCreateGraphTool,
   createAddEntityTool,
@@ -42,11 +50,7 @@ export const ALL_TOOL_FACTORIES = [
   createLoadGraphTool,
   createListGraphsTool,
   createGetGraphTool,
-  createWhoisTool,
-  createRdapTool,
-  createDnsTool,
-  createAsnTool,
-  createCrtshTool,
+  ...LOOKUP_TOOL_FACTORIES,
   createExpandIpTool,
   createExpandDomainTool,
   createExpandHashTool,

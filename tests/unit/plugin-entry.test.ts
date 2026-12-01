@@ -1,15 +1,31 @@
 import { describe, it, expect, vi } from "vitest";
 
-// The OpenClaw plugin SDK isn't available as an npm dependency — it's
-// resolved by the OpenClaw runtime at plugin load time. For the unit test
-// we mock definePluginEntry to act as identity, so we can call the default
-// export's register() against a fake api.
+// The OpenClaw runtime supplies the SDK at plugin load time.
 vi.mock("openclaw/plugin-sdk/plugin-entry", () => ({
   definePluginEntry: <T>(x: T) => x,
 }));
 
 import pluginEntry from "../../index.js";
 import manifest from "../../openclaw.plugin.json" with { type: "json" };
+import type { OpenClawPluginToolContext, PluginEntryApi } from "openclaw/plugin-sdk/plugin-entry";
+
+function register(registrationMode: PluginEntryApi["registrationMode"] = "full") {
+  const registrations: Parameters<PluginEntryApi["registerTool"]>[] = [];
+  pluginEntry.register({
+    registrationMode,
+    pluginConfig: {},
+    registerTool: (...args) => { registrations.push(args); },
+  });
+  return {
+    names: registrations.flatMap(([tool, options]) =>
+      typeof tool === "function" ? options?.names ?? [] : [tool.name]),
+    resolve(context: OpenClawPluginToolContext) {
+      const tools = registrations.flatMap(([tool]) =>
+        (typeof tool === "function" ? tool(context) : tool) ?? []);
+      return new Map(tools.map((tool) => [tool.name, tool]));
+    },
+  };
+}
 
 describe("OpenClaw plugin entry", () => {
   it("declares the expected id and name", () => {
@@ -17,29 +33,48 @@ describe("OpenClaw plugin entry", () => {
     expect(pluginEntry.name).toBe("Maltego");
   });
 
-  it("register() with full mode wires all 16 tools declared in the manifest", () => {
-    const registered: Array<{ name: string }> = [];
-    const fakeApi = {
-      registrationMode: "full" as const,
-      pluginConfig: {} as Record<string, unknown>,
-      registerTool: (t: { name: string }) => { registered.push(t); },
-    };
-    pluginEntry.register(fakeApi as unknown as Parameters<typeof pluginEntry.register>[0]);
-    const names = registered.map((tool) => tool.name).sort();
-    expect(names).toHaveLength(16);
-    expect(names).toEqual([...manifest.contracts.tools].sort());
-    expect(names).toContain("maltego_list_graphs");
-    expect(names).toContain("maltego_get_graph");
+  it("declares and resolves the 16 tools in the manifest", () => {
+    const registration = register();
+    const expected = [...manifest.contracts.tools].sort();
+    expect(expected).toHaveLength(16);
+    expect(registration.names.sort()).toEqual(expected);
+    expect([...registration.resolve({ sessionId: "session-a" }).keys()].sort()).toEqual(expected);
   });
 
-  it("register() with discovery mode wires zero tools", () => {
-    const registered: Array<unknown> = [];
-    const fakeApi = {
-      registrationMode: "discovery" as const,
-      pluginConfig: {},
-      registerTool: (t: unknown) => { registered.push(t); },
-    };
-    pluginEntry.register(fakeApi as unknown as Parameters<typeof pluginEntry.register>[0]);
-    expect(registered.length).toBe(0);
+  it("registers zero tools in discovery mode", () => {
+    expect(register("discovery").names).toEqual([]);
+  });
+
+  it("keeps only lookup tools available without a session identity", () => {
+    const registration = register();
+    const lookups = ["maltego_asn", "maltego_crtsh", "maltego_dns", "maltego_rdap", "maltego_whois"];
+
+    expect([...registration.resolve({ sessionKey: "shared-route" }).keys()].sort()).toEqual(lookups);
+    expect([...registration.resolve({ sessionId: " ", sessionKey: "shared-route" }).keys()].sort())
+      .toEqual(lookups);
+  });
+
+  it("keeps a graph fixture scoped to its host session across tool resolutions", async () => {
+    const registration = register();
+    const route = { sessionKey: "shared-route" };
+    expect(registration.resolve(route).has("maltego_create_graph")).toBe(false);
+
+    const sessionA = { ...route, sessionId: "session-a" };
+    const fixture = await registration.resolve(sessionA).get("maltego_create_graph")!
+      .execute("create", { name: "Example graph" });
+    const { graphId } = fixture.details as { graphId: string };
+    expect(graphId).toEqual(expect.any(String));
+
+    const toolsA = registration.resolve({ ...sessionA });
+    const graph = await toolsA.get("maltego_get_graph")!.execute("read", { graphId });
+    expect(graph.details).toMatchObject({ graphId, name: "Example graph" });
+    const graphsA = await toolsA.get("maltego_list_graphs")!.execute("list", {});
+    expect(graphsA.details).toEqual([{ graphId, name: "Example graph", entityCount: 0, linkCount: 0 }]);
+
+    const toolsB = registration.resolve({ ...route, sessionId: "session-b" });
+    const graphsB = await toolsB.get("maltego_list_graphs")!.execute("list", {});
+    expect(graphsB.details).toEqual([]);
+    await expect(toolsB.get("maltego_get_graph")!.execute("read", { graphId }))
+      .rejects.toThrow("unknown graphId");
   });
 });
