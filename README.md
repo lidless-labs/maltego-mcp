@@ -60,13 +60,6 @@ In the release, domain expansion uses WHOIS and DNS, with an ASN lookup for IPv4
 
 The source save flow reads a graph by ID and writes a ZIP archive containing GraphML.
 
-```mermaid
-flowchart LR
-    A["maltego_save_graph"] --> B["Fetch graph by ID from registry"]
-    B --> C["Pass graph and resolved path to MTGX writer"]
-    C --> D["Write .mtgx archive"]
-```
-
 [Save tool](src/tools/save-graph.ts) · [Graph writer](src/graph/writer.ts)
 
 ## Transforms
