@@ -1,11 +1,14 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { execFile } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
+import { randomBytes } from "node:crypto";
+import { once } from "node:events";
 import { mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
+import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import type { JSONRPCMessage } from "@modelcontextprotocol/sdk/types.js";
 import JSZip from "jszip";
 import { XMLParser } from "fast-xml-parser";
@@ -13,6 +16,28 @@ import pkg from "../../../package.json" with { type: "json" };
 
 const exec = promisify(execFile);
 const root = fileURLToPath(new URL("../../../", import.meta.url));
+
+const additive = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false };
+const localRead = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
+const localOverwrite = { ...additive, destructiveHint: true };
+const externalRead = { ...localRead, openWorldHint: true };
+const externalOverwrite = { ...localOverwrite, openWorldHint: true };
+const sharedAnnotations = {
+  maltego_add_entity: additive,
+  maltego_add_link: additive,
+  maltego_asn: externalRead,
+  maltego_build_ioc_graph: localOverwrite,
+  maltego_create_graph: additive,
+  maltego_crtsh: externalRead,
+  maltego_dns: externalRead,
+  maltego_expand_domain: externalOverwrite,
+  maltego_expand_hash: localOverwrite,
+  maltego_expand_ip: externalOverwrite,
+  maltego_load_graph: additive,
+  maltego_rdap: externalRead,
+  maltego_save_graph: localOverwrite,
+  maltego_whois: externalRead,
+};
 
 // Record the wire responses too: the SDK otherwise ignores duplicate replies
 // after resolving a request, hiding the bundled double-server regression.
@@ -104,10 +129,12 @@ describe("built MCP entrypoints", () => {
     try {
       await client.connect(transport, { timeout: 5_000 });
       const { tools } = await client.listTools();
-      expect(tools).toHaveLength(16);
-      expect(tools.map((tool) => tool.name)).toEqual(expect.arrayContaining([
-        "maltego_get_graph", "maltego_list_graphs",
-      ]));
+      expect(Object.fromEntries(tools.map(({ name, annotations }) => [name, annotations]))).toEqual({
+        ...sharedAnnotations,
+        maltego_get_graph: localRead,
+        maltego_list_graphs: localRead,
+      });
+      expect(tools.every(({ inputSchema }) => !("$schema" in inputSchema))).toBe(true);
       const { graphId } = await call(client, "maltego_create_graph", { name: "entrypoint regression" });
       const domain = await call(client, "maltego_add_entity", { graphId, type: "Domain", value: "example.com" });
       const ip = await call(client, "maltego_add_entity", { graphId, type: "IPv4Address", value: "203.0.113.10" });
@@ -221,6 +248,88 @@ describe("built MCP entrypoints", () => {
     expect(result.stdout).toBe("function\n");
     expect(result.stderr).toBe("");
   });
+
+  it.each([undefined, "short"])("rejects HTTP startup without a valid bearer token (%s)", async (token) => {
+    const env = { ...process.env, MALTEGO_MCP_TRANSPORT: "http", MALTEGO_MCP_HTTP_PORT: "0" };
+    await expect(exec(process.execPath, [join(buildDir, "mcp-bin.js")], {
+      env: { ...env, MALTEGO_MCP_HTTP_TOKEN: token ?? "" }, timeout: 5_000,
+    })).rejects.toMatchObject({ code: 1, stderr: expect.stringContaining("MALTEGO_MCP_HTTP_TOKEN") });
+  });
+
+  it.each(entrypoints)("%s starts authenticated HTTP on explicit opt-in", async (entry, args) => {
+    const token = randomBytes(32).toString("hex");
+    const child = spawn(process.execPath, [join(buildDir, entry), ...args], {
+      env: { ...process.env, MALTEGO_MCP_TRANSPORT: "http", MALTEGO_MCP_HTTP_PORT: "0", MALTEGO_MCP_HTTP_TOKEN: token },
+      stdio: ["ignore", "ignore", "pipe"],
+    });
+    const exited = once(child, "exit");
+    const clients: Client[] = [];
+
+    try {
+      let stderr = "";
+      const url = await Promise.race([
+        (async () => {
+          for await (const chunk of child.stderr.iterator({ destroyOnReturn: false })) {
+            stderr += chunk.toString();
+            const match = stderr.match(/HTTP listening on (http:\/\/127\.0\.0\.1:\d+\/mcp)\n/);
+            if (match) return new URL(match[1]);
+          }
+          throw new Error(`HTTP listener did not start: ${stderr}`);
+        })(),
+        exited.then(() => { throw new Error(`HTTP process exited: ${stderr}`); }),
+      ]);
+
+      const unauthorized: HeadersInit[] = [{}, { Authorization: `Bearer ${randomBytes(32).toString("hex")}` }];
+      for (const headers of unauthorized) {
+        const response = await fetch(url, { method: "POST", headers, signal: AbortSignal.timeout(3_000) });
+        expect(response.status).toBe(401);
+        await response.text();
+      }
+
+      async function connect() {
+        const client = new Client({ name: "http-fixture", version: "1.0.0" });
+        clients.push(client);
+        await client.connect(new StreamableHTTPClientTransport(url, {
+          requestInit: { headers: { Authorization: `Bearer ${token}` } },
+        }), { timeout: 3_000 });
+        return client;
+      }
+
+      const first = await connect();
+      const { tools } = await first.listTools();
+      expect(Object.fromEntries(tools.map(({ name, annotations }) => [name, annotations]))).toEqual(sharedAnnotations);
+      expect(tools.every(({ inputSchema }) => !("$schema" in inputSchema))).toBe(true);
+      const { graphId } = await call(first, "maltego_create_graph", { name: "HTTP session fixture" });
+      const entity = { graphId, type: "Phrase", value: "fixture note" };
+      expect(await call(first, "maltego_add_entity", entity)).toMatchObject({ entityId: "e-1" });
+      const large = await first.callTool({
+        name: "maltego_add_entity", arguments: { ...entity, value: 'é🧪"\\'.repeat(14_000) },
+      });
+      expect(large.structuredContent).toMatchObject({ truncated: true, maxBytes: 90_000 });
+      expect(Buffer.byteLength(JSON.stringify(large), "utf8")).toBeLessThanOrEqual(90_000);
+      expect(large.isError).not.toBe(true);
+      const largeContent = Array.isArray(large.content) ? large.content[0] : undefined;
+      if (largeContent?.type !== "text" || typeof largeContent.text !== "string") {
+        throw new Error("Expected a text tool result");
+      }
+      const added = JSON.parse(largeContent.text);
+      expect(added).toMatchObject({ entityId: "e-2", truncated: true });
+      expect(await call(first, "maltego_add_link", {
+        graphId, from: "e-1", to: added.entityId,
+      })).toMatchObject({ linkId: "l-1" });
+
+      const second = await connect();
+      const result = await second.callTool({ name: "maltego_add_entity", arguments: entity });
+      expect(result).toMatchObject({
+        isError: true, content: [{ type: "text", text: expect.stringContaining(`unknown graphId: ${graphId}`) }],
+      });
+      expect(stderr).not.toContain(token);
+    } finally {
+      await Promise.allSettled(clients.map((client) => client.close()));
+      child.kill("SIGTERM");
+      await exited;
+    }
+  }, 12_000);
 
   it.each(["--help", "--version"])("CLI %s does not start a server", async (flag) => {
     const result = await exec(process.execPath, [join(buildDir, "cli.js"), flag], { timeout: 5_000 });

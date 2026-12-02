@@ -52,6 +52,7 @@
     "model-context-protocol"
   ],
   "dependencies": {
+    "@lidless-labs/effect-operator-kit": "github:lidless-labs/effect-operator-kit#05815788762986b10d6d589061f100fd9140dbed",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "@sinclair/typebox": "^0.34.49",
     "fast-xml-parser": "^5.7.3",

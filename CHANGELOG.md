@@ -4,6 +4,7 @@
 
 ### Added
 
+- Add opt-in Streamable HTTP for the standalone MCP server. Set `MALTEGO_MCP_TRANSPORT=http` and provide a secret of at least 32 characters through `MALTEGO_MCP_HTTP_TOKEN`. Send it in the `Authorization: Bearer <token>` header to `http://127.0.0.1:3000/mcp`. `MALTEGO_MCP_HTTP_PORT` changes the port. Graph handles are scoped to one MCP session and the graph inspection tools remain stdio-only.
 - Add `maltego_list_graphs` to list graph handles in the active stdio connection and `maltego_get_graph` to read entities and links with independent pagination and an optional entity type filter. The stdio server offers 16 tools and the OpenClaw plugin offers 14.
 - Add `maltego_rdap` for normalized domain and IP registration data, and use RDAP with WHOIS fallback in domain expansion. RDAP requests go only to public HTTPS hosts on the default port, follow at most three revalidated redirects, share one deadline per lookup, and accept bounded JSON responses. Registration dates, nameservers and registrar names are validated before they reach a graph.
 - Include MX, DNS nameserver, IPv6, and capped TXT records in expanded domain graphs using their standard Maltego entity types.
@@ -11,6 +12,7 @@
 
 ### Changed
 
+- Declare annotations on every MCP tool. Tools that can overwrite files are marked destructive, and tools that make public network lookups are marked open-world. Standalone MCP results that exceed 90,000 serialized UTF-8 bytes carry a truncation marker. Stdio is the default transport.
 - README overhaul: differentiator on the first screen, a Website link, a keyword-rich "What it does" section, a copy-paste MCP quickstart, a verified 13-tool reference, "Why not" comparisons, and a "What maltego-mcp is not" section.
 
 ### Fixed
