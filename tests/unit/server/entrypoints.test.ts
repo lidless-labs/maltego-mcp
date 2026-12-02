@@ -308,6 +308,15 @@ describe("built MCP entrypoints", () => {
       expect(large.structuredContent).toMatchObject({ truncated: true, maxBytes: 90_000 });
       expect(Buffer.byteLength(JSON.stringify(large), "utf8")).toBeLessThanOrEqual(90_000);
       expect(large.isError).not.toBe(true);
+      const largeContent = Array.isArray(large.content) ? large.content[0] : undefined;
+      if (largeContent?.type !== "text" || typeof largeContent.text !== "string") {
+        throw new Error("Expected a text tool result");
+      }
+      const added = JSON.parse(largeContent.text);
+      expect(added).toMatchObject({ entityId: "e-2", truncated: true });
+      expect(await call(first, "maltego_add_link", {
+        graphId, from: "e-1", to: added.entityId,
+      })).toMatchObject({ linkId: "l-1" });
 
       const second = await connect();
       const result = await second.callTool({ name: "maltego_add_entity", arguments: entity });

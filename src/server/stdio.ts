@@ -4,7 +4,7 @@ import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
 import type { CallToolResult, Tool } from "@modelcontextprotocol/sdk/types.js";
 import type { ZodRawShape } from "zod";
 import {
-  annotationsFromTiers, assertNoDrift, boundResult, type BoundableResult, type ToolTier,
+  annotationsFromTiers, assertNoDrift, boundResult, DEFAULT_MAX_OUTPUT_BYTES, type BoundableResult, type ToolTier,
 } from "@lidless-labs/effect-operator-kit";
 
 import { resolveConfig, type MaltegoConfig } from "../config.js";
@@ -101,8 +101,20 @@ export function createMcpServer(config: MaltegoConfig, transport: "stdio" | "htt
       annotations: annotations[tool.name],
     }, async (args): Promise<CallToolResult> => {
       try {
-        const res = await tool.execute("mcp", args);
-        return { content: res.content };
+        const { content, details } = await tool.execute("mcp", args);
+        const result = { content };
+        // Keep the ID usable for add_link even when the echoed entity exceeds the cap.
+        if (
+          tool.name === "maltego_add_entity" &&
+          details && typeof details === "object" && "entityId" in details &&
+          Buffer.byteLength(JSON.stringify(result), "utf8") > DEFAULT_MAX_OUTPUT_BYTES
+        ) {
+          return {
+            content: [{ type: "text", text: JSON.stringify({ entityId: details.entityId, truncated: true }) }],
+            structuredContent: { truncated: true, maxBytes: DEFAULT_MAX_OUTPUT_BYTES },
+          };
+        }
+        return result;
       } catch (err) {
         return toToolResponse(err);
       }
