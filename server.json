@@ -1,0 +1,24 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.lidless-labs/maltego-mcp",
+  "title": "Maltego OSINT & .mtgx MCP Server",
+  "description": "Maltego OSINT MCP server for .mtgx graph authoring and whois, DNS, ASN, and crt.sh lookups.",
+  "version": "0.4.4",
+  "websiteUrl": "https://lidless.dev/maltego-mcp",
+  "repository": {
+    "url": "https://github.com/lidless-labs/maltego-mcp",
+    "source": "github"
+  },
+  "packages": [
+    {
+      "registryType": "npm",
+      "registryBaseUrl": "https://registry.npmjs.org",
+      "identifier": "maltego-mcp",
+      "version": "0.4.4",
+      "runtimeHint": "npx",
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ]
+}
