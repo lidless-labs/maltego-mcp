@@ -1,6 +1,6 @@
 {
   "name": "maltego-mcp",
-  "version": "0.4.0",
+  "version": "0.4.4",
   "description": "MCP server for authoring Maltego graph files and running primitive OSINT lookups.",
   "type": "module",
   "main": "dist/mcp-server.js",
@@ -49,7 +49,18 @@
     "maltego",
     "osint",
     "graph",
-    "model-context-protocol"
+    "model-context-protocol",
+    "maltego-mcp",
+    "mtgx",
+    "cti",
+    "threat-intelligence",
+    "whois",
+    "dns",
+    "crtsh",
+    "dfir",
+    "mcp-server",
+    "claude-code",
+    "lidless-labs"
   ],
   "dependencies": {
     "@lidless-labs/effect-operator-kit": "github:lidless-labs/effect-operator-kit#05815788762986b10d6d589061f100fd9140dbed",
@@ -82,5 +93,6 @@
       "openclawVersion": "2026.4.27",
       "pluginSdkVersion": "2026.4.27"
     }
-  }
+  },
+  "mcpName": "io.github.lidless-labs/maltego-mcp"
 }
