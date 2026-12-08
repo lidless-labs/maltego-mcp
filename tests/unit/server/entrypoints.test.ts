@@ -302,18 +302,18 @@ describe("built MCP entrypoints", () => {
       const { graphId } = await call(first, "maltego_create_graph", { name: "HTTP session fixture" });
       const entity = { graphId, type: "Phrase", value: "fixture note" };
       expect(await call(first, "maltego_add_entity", entity)).toMatchObject({ entityId: "e-1" });
-      const large = await first.callTool({
-        name: "maltego_add_entity", arguments: { ...entity, value: 'é🧪"\\'.repeat(14_000) },
+      // Oversized caller input is refused by the schema before it reaches the graph.
+      const oversized = await first.callTool({
+        name: "maltego_add_entity", arguments: { ...entity, value: "x".repeat(4_097) },
       });
+      expect(oversized.isError).toBe(true);
+      // The SDK echoes an unknown tool name in its error, so this result is large and is bounded.
+      const large = await first.callTool({ name: "unknown".repeat(15_000) });
       expect(large.structuredContent).toMatchObject({ truncated: true, maxBytes: 90_000 });
       expect(Buffer.byteLength(JSON.stringify(large), "utf8")).toBeLessThanOrEqual(90_000);
-      expect(large.isError).not.toBe(true);
-      const largeContent = Array.isArray(large.content) ? large.content[0] : undefined;
-      if (largeContent?.type !== "text" || typeof largeContent.text !== "string") {
-        throw new Error("Expected a text tool result");
-      }
-      const added = JSON.parse(largeContent.text);
-      expect(added).toMatchObject({ entityId: "e-2", truncated: true });
+      expect(large.isError).toBe(true);
+      const added = await call(first, "maltego_add_entity", { ...entity, value: 'é🧪"\\'.repeat(1_000) });
+      expect(added).toMatchObject({ entityId: "e-2" });
       expect(await call(first, "maltego_add_link", {
         graphId, from: "e-1", to: added.entityId,
       })).toMatchObject({ linkId: "l-1" });

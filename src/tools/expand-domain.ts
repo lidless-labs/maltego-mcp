@@ -1,6 +1,6 @@
 import { Type, type Static } from "@sinclair/typebox";
 import { z } from "zod";
-import type { GraphRegistry } from "../server/registry.js";
+import { createDetachedGraph, type GraphRegistry } from "../server/registry.js";
 import type { MaltegoConfig } from "../config.js";
 import { rdapLookup, type RdapData } from "../lookups/rdap.js";
 import { whoisLookup, type WhoisData } from "../lookups/whois.js";
@@ -35,7 +35,7 @@ export function createExpandDomainTool(deps: ToolDeps) {
     parameters: Schema,
     execute: async (_id: string, raw: Record<string, unknown>) => {
       const input = raw as Input;
-      const g = deps.registry.create(`expand-domain-${input.domain}`);
+      const g = createDetachedGraph(`expand-domain-${input.domain}`);
       const dE = g.addEntity({ type: "Domain", value: input.domain, properties: {} });
       const linkedNameservers = new Set<string>();
       const linkedMailExchanges = new Set<string>();
@@ -124,7 +124,7 @@ export function createExpandDomainTool(deps: ToolDeps) {
 
       const outPath = confineToOutputDir(input.outputPath, deps.config.outputDir);
       await saveGraphFile(g, outPath, input.overwrite ?? false);
-      return jsonToolResult({ graphId: g.id, path: outPath, entityCount: g.entityCount(), linkCount: g.linkCount() });
+      return jsonToolResult({ path: outPath, entityCount: g.entityCount(), linkCount: g.linkCount() });
     },
   };
 }

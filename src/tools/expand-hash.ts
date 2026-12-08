@@ -1,6 +1,6 @@
 import { Type, type Static } from "@sinclair/typebox";
 import { z } from "zod";
-import type { GraphRegistry } from "../server/registry.js";
+import { createDetachedGraph, type GraphRegistry } from "../server/registry.js";
 import type { MaltegoConfig } from "../config.js";
 import { confineToOutputDir } from "../server/paths.js";
 import { jsonToolResult, saveGraphFile } from "./_shared.js";
@@ -35,7 +35,7 @@ export function createExpandHashTool(deps: ToolDeps) {
     parameters: Schema,
     execute: async (_id: string, raw: Record<string, unknown>) => {
       const input = raw as Input;
-      const g = deps.registry.create(`expand-hash-${input.hash.slice(0, 8)}`);
+      const g = createDetachedGraph(`expand-hash-${input.hash.slice(0, 8)}`);
       g.addEntity({
         type: "Hash",
         value: input.hash,
@@ -43,7 +43,7 @@ export function createExpandHashTool(deps: ToolDeps) {
       });
       const outPath = confineToOutputDir(input.outputPath, deps.config.outputDir);
       await saveGraphFile(g, outPath, input.overwrite ?? false);
-      return jsonToolResult({ graphId: g.id, path: outPath, entityCount: g.entityCount(), linkCount: g.linkCount() });
+      return jsonToolResult({ path: outPath, entityCount: g.entityCount(), linkCount: g.linkCount() });
     },
   };
 }

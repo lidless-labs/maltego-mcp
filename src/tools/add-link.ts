@@ -3,25 +3,26 @@ import { z } from "zod";
 import type { GraphRegistry } from "../server/registry.js";
 import type { MaltegoConfig } from "../config.js";
 import { jsonToolResult } from "./_shared.js";
+import { MAX_ID_LENGTH, MAX_LABEL_LENGTH, typeboxProperties, zodProperties } from "./_limits.js";
 
 const Schema = Type.Object(
   {
-    graphId: Type.String(),
-    from: Type.String({ description: "Source entityId." }),
-    to: Type.String({ description: "Target entityId." }),
-    label: Type.Optional(Type.String()),
-    properties: Type.Optional(Type.Record(Type.String(), Type.String())),
+    graphId: Type.String({ maxLength: MAX_ID_LENGTH }),
+    from: Type.String({ maxLength: MAX_ID_LENGTH, description: "Source entityId." }),
+    to: Type.String({ maxLength: MAX_ID_LENGTH, description: "Target entityId." }),
+    label: Type.Optional(Type.String({ maxLength: MAX_LABEL_LENGTH })),
+    properties: Type.Optional(typeboxProperties()),
   },
   { additionalProperties: false },
 );
 type Input = Static<typeof Schema>;
 
 export const mcpInputShape = {
-  graphId: z.string(),
-  from: z.string().describe("Source entityId."),
-  to: z.string().describe("Target entityId."),
-  label: z.string().optional(),
-  properties: z.record(z.string(), z.string()).optional(),
+  graphId: z.string().max(MAX_ID_LENGTH),
+  from: z.string().max(MAX_ID_LENGTH).describe("Source entityId."),
+  to: z.string().max(MAX_ID_LENGTH).describe("Target entityId."),
+  label: z.string().max(MAX_LABEL_LENGTH).optional(),
+  properties: zodProperties().optional(),
 };
 
 export interface ToolDeps {

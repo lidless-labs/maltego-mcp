@@ -3,30 +3,33 @@ import { z } from "zod";
 import type { GraphRegistry } from "../server/registry.js";
 import type { MaltegoConfig } from "../config.js";
 import { jsonToolResult } from "./_shared.js";
+import { MAX_ID_LENGTH, MAX_TYPE_LENGTH, MAX_VALUE_LENGTH, typeboxProperties, zodProperties } from "./_limits.js";
 
 const Schema = Type.Object(
   {
-    graphId: Type.String(),
+    graphId: Type.String({ maxLength: MAX_ID_LENGTH }),
     type: Type.String({
+      maxLength: MAX_TYPE_LENGTH,
       description:
         "Entity type, e.g. Domain, IPv4Address, Hash, Phrase. Auto-prefixes with maltego. if needed.",
     }),
-    value: Type.String(),
-    properties: Type.Optional(Type.Record(Type.String(), Type.String())),
+    value: Type.String({ maxLength: MAX_VALUE_LENGTH }),
+    properties: Type.Optional(typeboxProperties()),
   },
   { additionalProperties: false }
 );
 type Input = Static<typeof Schema>;
 
 export const mcpInputShape = {
-  graphId: z.string(),
+  graphId: z.string().max(MAX_ID_LENGTH),
   type: z
     .string()
+    .max(MAX_TYPE_LENGTH)
     .describe(
       "Entity type, e.g. Domain, IPv4Address, Hash, Phrase. Auto-prefixes with maltego. if needed."
     ),
-  value: z.string(),
-  properties: z.record(z.string(), z.string()).optional(),
+  value: z.string().max(MAX_VALUE_LENGTH),
+  properties: zodProperties().optional(),
 };
 
 export interface ToolDeps {

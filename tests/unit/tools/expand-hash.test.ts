@@ -12,8 +12,9 @@ describe("expand-hash tool", () => {
   afterEach(async () => { await rm(tmp, { recursive: true, force: true }); });
 
   it("creates a one-entity graph and writes it", async () => {
+    const registry = new GraphRegistry();
     const tool = createExpandHashTool({
-      registry: new GraphRegistry(),
+      registry,
       config: resolveConfig({ pluginConfig: { outputDir: tmp } }),
     });
     const res = await tool.execute("t", {
@@ -23,5 +24,7 @@ describe("expand-hash tool", () => {
     });
     expect(res.details.entityCount).toBe(1);
     expect(res.details.linkCount).toBe(0);
+    expect(registry.allIds()).toEqual([]);
+    expect(res.details).not.toHaveProperty("graphId");
   });
 });

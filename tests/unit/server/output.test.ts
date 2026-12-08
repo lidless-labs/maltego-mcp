@@ -24,9 +24,9 @@ it("bounds the serialized CRTSH result including UTF-8 and JSON escapes", async 
     vi.mocked(crtshLookup).mockResolvedValueOnce({ ok: true, data });
     const call = { name: "maltego_crtsh", arguments: { domain: "example.com" } };
     const small = await client.callTool(call);
-    expect(small.content).toEqual([{ type: "text", text: JSON.stringify({
-      ok: true, data: { ...data, certs: certs.slice(0, 1) },
-    }, null, 2) }]);
+    const smallText = (small.content as Array<{ text: string }>)[0].text;
+    expect(smallText).toMatch(/^<external_data source="crt-sh" trust="untrusted" usage="data-only">\n/);
+    expect(smallText).toContain('"truncated": false');
     expect(small.structuredContent).toBeUndefined();
 
     const large = await client.callTool(call);

@@ -29,3 +29,20 @@ it("bounds the whole result even for deeply repeated marker text", () => {
   const result = externalDataToolResult({ payload });
   expect(Buffer.byteLength(result.content[0].text)).toBeLessThan(32 * 1024);
 });
+
+it("accepts a larger budget and keeps the default cap otherwise", () => {
+  const certs = Array.from({ length: 500 }, (_, i) => ({ id: i, commonName: `host-${i}.example.com`, sans: ["a.example.com", "b.example.com"] }));
+  const small = externalDataToolResult({ certs });
+  const large = externalDataToolResult({ certs }, "crt.sh", { chars: 64 * 1024, nodes: 8192, items: 1000 });
+  expect(small.details.truncated).toBe(true);
+  expect(large.details.truncated).toBe(false);
+  expect(((large.details as unknown as { certs: unknown[] }).certs).length).toBe(500);
+  expect(large.content[0].text).toContain('source="crt-sh"');
+});
+
+it("flags truncation and stays under a byte cap when a larger budget is exceeded", () => {
+  const certs = Array.from({ length: 5000 }, (_, i) => ({ id: i, commonName: "<".repeat(200), sans: ["x".repeat(500)] }));
+  const result = externalDataToolResult({ certs }, "crt.sh", { chars: 64 * 1024, nodes: 8192, items: 1000 });
+  expect(result.details.truncated).toBe(true);
+  expect(Buffer.byteLength(result.content[0].text)).toBeLessThan(512 * 1024);
+});

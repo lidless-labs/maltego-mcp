@@ -4,15 +4,16 @@ import type { GraphRegistry } from "../server/registry.js";
 import type { MaltegoConfig } from "../config.js";
 import { ToolValidationError } from "../server/errors.js";
 import { jsonToolResult } from "./_shared.js";
+import { MAX_NAME_LENGTH } from "./_limits.js";
 
 const Schema = Type.Object(
-  { name: Type.String({ description: "Display name for the graph." }) },
+  { name: Type.String({ maxLength: MAX_NAME_LENGTH, description: "Display name for the graph." }) },
   { additionalProperties: false },
 );
 type Input = Static<typeof Schema>;
 
 export const mcpInputShape = {
-  name: z.string().describe("Display name for the graph."),
+  name: z.string().max(MAX_NAME_LENGTH).describe("Display name for the graph."),
 };
 
 export interface ToolDeps {

@@ -26,8 +26,13 @@ export function jsonToolResult<T>(details: T): {
 }
 
 /** Render public registration responses as bounded, untrusted data, including keys. */
-export function externalDataToolResult(details: object, source = "public WHOIS") {
-  const budget = { chars: 4096, nodes: 128 };
+export function externalDataToolResult(
+  details: object,
+  source = "public WHOIS",
+  limits: { chars?: number; nodes?: number; items?: number } = {},
+) {
+  const budget = { chars: limits.chars ?? 4096, nodes: limits.nodes ?? 128 };
+  const maxItems = limits.items ?? 64;
   let truncated = false;
   function text(value: string, maximum = 4096): string {
     const length = Math.min(value.length, maximum, budget.chars);
@@ -41,7 +46,7 @@ export function externalDataToolResult(details: object, source = "public WHOIS")
     if (Array.isArray(value)) {
       const result: unknown[] = [];
       for (const item of value) {
-        if (result.length >= 64 || budget.nodes <= 0 || budget.chars <= 0) { truncated = true; break; }
+        if (result.length >= maxItems || budget.nodes <= 0 || budget.chars <= 0) { truncated = true; break; }
         result.push(bound(item, depth + 1));
       }
       return result;
