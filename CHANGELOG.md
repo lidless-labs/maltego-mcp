@@ -12,6 +12,7 @@
 
 ### Changed
 
+- Harden WHOIS lookups. The client now uses its own bounded socket code: it accepts only domain names and IP addresses, follows at most one referral, connects only to public addresses on port 43, caps replies at 256 KiB, and destroys the socket when the lookup deadline passes.
 - Declare annotations on every MCP tool. Tools that can overwrite files are marked destructive, and tools that make public network lookups are marked open-world. Standalone MCP results that exceed 90,000 serialized UTF-8 bytes carry a truncation marker. Stdio is the default transport.
 - README overhaul: differentiator on the first screen, a Website link, a keyword-rich "What it does" section, a copy-paste MCP quickstart, a verified 13-tool reference, "Why not" comparisons, and a "What maltego-mcp is not" section.
 

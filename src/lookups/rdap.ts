@@ -7,7 +7,7 @@ const MAX_HOSTNAME_LENGTH = 253;
 const MAX_REGISTRAR_LENGTH = 200;
 const MAX_EVENT_DATE_LENGTH = 40;
 const RFC3339 = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d{1,9})?(?:Z|([+-])(\d{2}):(\d{2}))$/i;
-const LDH_HOSTNAME = /^(?=.{1,253}\.?$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*\.?$/i;
+export const LDH_HOSTNAME = /^(?=.{1,253}\.?$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*\.?$/i;
 // XML 1.0 rejects most C0 controls, and U+FFFE/U+FFFF are noncharacters.
 const XML_UNSAFE = /[\u0000-\u001f\u007f\ufffe\uffff]/g;
 
