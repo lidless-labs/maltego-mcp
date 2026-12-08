@@ -50,7 +50,8 @@ describe("crtsh tool", () => {
     expect(text.startsWith('<external_data source="crt-sh" trust="untrusted" usage="data-only">')).toBe(true);
     expect(text.match(/<\/external_data>/g)).toHaveLength(1);
     expect(res.details).toMatchObject({ truncated: true, provenance: { source: "crt.sh", trust: "untrusted", usage: "data-only" } });
-    expect(Buffer.byteLength(text)).toBeLessThan(512 * 1024);
+    expect(Buffer.byteLength(text)).toBeLessThanOrEqual(64 * 1024);
+    expect(text.endsWith("</external_data>")).toBe(true);
   });
 
   it("reports truncated false and keeps ordinary results whole", async () => {

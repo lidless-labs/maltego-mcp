@@ -2,7 +2,7 @@ import { Type, type Static } from "@sinclair/typebox";
 import { z } from "zod";
 import type { GraphRegistry } from "../server/registry.js";
 import type { MaltegoConfig } from "../config.js";
-import { jsonToolResult } from "./_shared.js";
+import { assertInputMatches, jsonToolResult } from "./_shared.js";
 import { MAX_ID_LENGTH, MAX_LABEL_LENGTH, typeboxProperties, zodProperties } from "./_limits.js";
 
 const Schema = Type.Object(
@@ -37,6 +37,7 @@ export function createAddLinkTool(deps: ToolDeps) {
     description: "Add a directed link between two entities. Returns linkId.",
     parameters: Schema,
     execute: async (_id: string, raw: Record<string, unknown>) => {
+      assertInputMatches(Schema, raw);
       const input = raw as Input;
       const g = deps.registry.getOrThrow(input.graphId);
       const link = g.addLink({

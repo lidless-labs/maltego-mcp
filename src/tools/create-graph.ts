@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { GraphRegistry } from "../server/registry.js";
 import type { MaltegoConfig } from "../config.js";
 import { ToolValidationError } from "../server/errors.js";
-import { jsonToolResult } from "./_shared.js";
+import { assertInputMatches, jsonToolResult } from "./_shared.js";
 import { MAX_NAME_LENGTH } from "./_limits.js";
 
 const Schema = Type.Object(
@@ -29,6 +29,7 @@ export function createCreateGraphTool(deps: ToolDeps) {
       "Create a new empty Maltego graph in memory. Returns graphId for use with maltego_add_entity / maltego_add_link / maltego_save_graph.",
     parameters: Schema,
     execute: async (_id: string, raw: Record<string, unknown>) => {
+      assertInputMatches(Schema, raw);
       const input = raw as Input;
       if (!input.name) throw new ToolValidationError("name is required");
       const g = deps.registry.create(input.name);

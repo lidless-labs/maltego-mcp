@@ -7,15 +7,16 @@ import type { MaltegoConfig } from "../config.js";
 import { confineToOutputDir } from "../server/paths.js";
 import { ToolValidationError } from "../server/errors.js";
 import { jsonToolResult, saveGraphFile } from "./_shared.js";
+import { MAX_TYPE_LENGTH, MAX_VALUE_LENGTH, typeboxProperties, zodProperties } from "./_limits.js";
 
 const StringRecord = Type.Record(Type.String(), Type.String());
 const StringOrNumber = Type.Union([Type.String(), Type.Number()]);
 
 const IocSchema = Type.Object(
   {
-    type: Type.String({ description: "Maltego entity type, for example Domain, IPv4Address, Hash, or EmailAddress." }),
-    value: Type.String(),
-    properties: Type.Optional(StringRecord),
+    type: Type.String({ maxLength: MAX_TYPE_LENGTH, description: "Maltego entity type, for example Domain, IPv4Address, Hash, or EmailAddress." }),
+    value: Type.String({ maxLength: MAX_VALUE_LENGTH }),
+    properties: Type.Optional(typeboxProperties()),
   },
   { additionalProperties: false },
 );
@@ -86,9 +87,9 @@ const zStringRecord = z.record(z.string(), z.string());
 
 export const mcpInputShape = {
   ioc: z.object({
-    type: z.string().describe("Maltego entity type, for example Domain, IPv4Address, Hash, or EmailAddress."),
-    value: z.string(),
-    properties: zStringRecord.optional(),
+    type: z.string().max(MAX_TYPE_LENGTH).describe("Maltego entity type, for example Domain, IPv4Address, Hash, or EmailAddress."),
+    value: z.string().max(MAX_VALUE_LENGTH),
+    properties: zodProperties().optional(),
   }),
   outputPath: z.string().describe("Output path. Resolved relative to outputDir; absolute paths must be inside outputDir."),
   title: z.string().optional(),

@@ -13,7 +13,7 @@ type Input = Static<typeof Schema>;
 
 export const mcpInputShape = { domain: z.string() };
 
-const DNS_BUDGET = { chars: 16 * 1024, nodes: 1024, items: 256 };
+const DNS_BUDGET = { chars: 16 * 1024, nodes: 1024, items: 256, maxBytes: 16 * 1024 };
 
 export interface ToolDeps { registry: GraphRegistry; config: MaltegoConfig; }
 

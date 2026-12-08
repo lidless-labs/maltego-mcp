@@ -12,7 +12,7 @@
 
 ### Changed
 
-- Return DNS and `crt.sh` results in the bounded `external_data` wrapper with `trust="untrusted"` and a truncation flag, as WHOIS and RDAP already do. DNS output is capped at 16 KiB of text and `crt.sh` output at 64 KiB.
+- Return DNS and `crt.sh` results in the bounded `external_data` wrapper with `trust="untrusted"` and a truncation flag, as WHOIS and RDAP already do. The whole serialized result is capped at 16 KiB for DNS and 64 KiB for `crt.sh`, wrapper included.
 - Cap in-memory graph handles at 64 per registry, evicting the least recently used handle, and cap each graph at 10,000 entities and 20,000 links, the same limits the `.mtgx` reader enforces. Entity, link and graph-name inputs now have length and property-count limits.
 - `maltego_expand_domain`, `maltego_expand_ip` and `maltego_expand_hash` no longer keep their graph in memory after writing the file, so their results no longer include a `graphId`. Use `maltego_load_graph` to reopen the written file.
 - Harden WHOIS lookups. The client now uses its own bounded socket code: it accepts only domain names and IP addresses, follows at most one referral, connects only to public addresses on port 43, caps replies at 256 KiB, and destroys the socket when the lookup deadline passes.

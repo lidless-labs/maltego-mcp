@@ -19,7 +19,7 @@ export const mcpInputShape = {
   limit: z.number().int().min(1).max(MAX_LIMIT).optional().default(DEFAULT_LIMIT),
 };
 
-const CRTSH_BUDGET = { chars: 64 * 1024, nodes: 16384, items: MAX_LIMIT };
+const CRTSH_BUDGET = { chars: 64 * 1024, nodes: 16384, items: MAX_LIMIT, maxBytes: 64 * 1024 };
 
 export interface ToolDeps { registry: GraphRegistry; config: MaltegoConfig; }
 

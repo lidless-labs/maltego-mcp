@@ -40,7 +40,8 @@ describe("dns tool", () => {
     expect(text.startsWith('<external_data source="public-dns" trust="untrusted" usage="data-only">')).toBe(true);
     expect(text.match(/<\/external_data>/g)).toHaveLength(1);
     expect(res.details).toMatchObject({ truncated: true, provenance: { source: "public DNS", trust: "untrusted", usage: "data-only" } });
-    expect(Buffer.byteLength(text)).toBeLessThan(128 * 1024);
+    expect(Buffer.byteLength(text)).toBeLessThanOrEqual(16 * 1024);
+    expect(text.endsWith("</external_data>")).toBe(true);
   });
 
   it("reports truncated false when the result fits", async () => {

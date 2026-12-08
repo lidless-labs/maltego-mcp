@@ -1,6 +1,8 @@
 import type { Graph } from "../graph/graph.js";
 import { writeMtgxFile, GraphPublicationError } from "../graph/writer.js";
-import { ToolFileSystemError } from "../server/errors.js";
+import { Value } from "@sinclair/typebox/value";
+import type { TSchema } from "@sinclair/typebox";
+import { ToolFileSystemError, ToolValidationError } from "../server/errors.js";
 
 export async function saveGraphFile(graph: Graph, path: string, overwrite: boolean): Promise<void> {
   try { await writeMtgxFile(graph, path, { overwrite }); }
@@ -25,15 +27,41 @@ export function jsonToolResult<T>(details: T): {
   };
 }
 
-/** Render public registration responses as bounded, untrusted data, including keys. */
+const DEFAULT_MAX_BYTES = 32 * 1024;
+
+/**
+ * Render external lookup responses as bounded, untrusted data, including keys.
+ * `limits.maxBytes` caps the whole serialized text, wrapper included. When the
+ * rendering is larger, the character, node and item budgets are halved and the
+ * result is rendered again with `truncated: true`.
+ */
 export function externalDataToolResult(
   details: object,
   source = "public WHOIS",
-  limits: { chars?: number; nodes?: number; items?: number } = {},
+  limits: { chars?: number; nodes?: number; items?: number; maxBytes?: number } = {},
 ) {
-  const budget = { chars: limits.chars ?? 4096, nodes: limits.nodes ?? 128 };
-  const maxItems = limits.items ?? 64;
-  let truncated = false;
+  const maxBytes = limits.maxBytes ?? DEFAULT_MAX_BYTES;
+  let scale = 1;
+  for (let attempt = 0; ; attempt++) {
+    const rendered = renderExternalData(details, source, {
+      chars: Math.max(1, Math.floor((limits.chars ?? 4096) * scale)),
+      nodes: Math.max(1, Math.floor((limits.nodes ?? 128) * scale)),
+      items: Math.max(1, Math.floor((limits.items ?? 64) * scale)),
+    }, attempt > 0);
+    if (Buffer.byteLength(rendered.content[0].text) <= maxBytes || attempt >= 16) return rendered;
+    scale /= 2;
+  }
+}
+
+function renderExternalData(
+  details: object,
+  source: string,
+  limits: { chars: number; nodes: number; items: number },
+  alreadyTruncated: boolean,
+) {
+  const budget = { chars: limits.chars, nodes: limits.nodes };
+  const maxItems = limits.items;
+  let truncated = alreadyTruncated;
   function text(value: string, maximum = 4096): string {
     const length = Math.min(value.length, maximum, budget.chars);
     if (length < value.length) truncated = true;
@@ -62,7 +90,9 @@ export function externalDataToolResult(
     return value;
   }
   const provenance = { source, trust: "untrusted", usage: "data-only" } as const;
-  const bounded = { ...bound(details) as Record<string, unknown>, truncated, provenance };
+  // The marker fields come first so a cut-off rendering still carries them.
+  const { truncated: _t, provenance: _p, ...rest } = bound(details) as Record<string, unknown>;
+  const bounded = { truncated, provenance, ...rest };
   // Escape the serialized JSON, rather than values alone, so keys cannot close
   // the marker. JSON escapes preserve the text for clients that parse the JSON.
   const json = JSON.stringify(bounded, null, 2).replace(/[<>&]/g, character =>
@@ -71,4 +101,14 @@ export function externalDataToolResult(
     content: [{ type: "text" as const, text: `<external_data source="${source.toLowerCase().replace(/[^a-z0-9-]/g, "-")}" trust="untrusted" usage="data-only">\n${json}\n</external_data>` }],
     details: bounded,
   };
+}
+
+/**
+ * Re-check tool input against its TypeBox schema. The MCP server validates with zod
+ * before execute runs. The OpenClaw plugin path might not enforce these bounds.
+ */
+export function assertInputMatches(schema: TSchema, input: unknown): void {
+  if (Value.Check(schema, input)) return;
+  const first = [...Value.Errors(schema, input)][0];
+  throw new ToolValidationError(`invalid input${first ? ` at ${first.path || "/"}: ${first.message}` : ""}`);
 }

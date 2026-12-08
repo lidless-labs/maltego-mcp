@@ -312,7 +312,7 @@ describe("built MCP entrypoints", () => {
       expect(large.structuredContent).toMatchObject({ truncated: true, maxBytes: 90_000 });
       expect(Buffer.byteLength(JSON.stringify(large), "utf8")).toBeLessThanOrEqual(90_000);
       expect(large.isError).toBe(true);
-      const added = await call(first, "maltego_add_entity", { ...entity, value: 'é🧪"\\'.repeat(1_000) });
+      const added = await call(first, "maltego_add_entity", { ...entity, value: 'é🧪"\\'.repeat(700) });
       expect(added).toMatchObject({ entityId: "e-2" });
       expect(await call(first, "maltego_add_link", {
         graphId, from: "e-1", to: added.entityId,
