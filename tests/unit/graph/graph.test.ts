@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { Graph } from "../../../src/graph/graph.js";
+import { Graph, MAX_ENTITIES, MAX_LINKS } from "../../../src/graph/graph.js";
 
 describe("Graph", () => {
   it("creates empty graph with name", () => {
@@ -85,5 +85,16 @@ describe("Graph", () => {
     const a = g.ensureEntity({ type: "Domain", value: "fresh.com", properties: {} });
     expect(a.id).toBe("e-1");
     expect(g.entityCount()).toBe(1);
+  });
+
+  it("refuses entities and links past the import limits", () => {
+    const g = new Graph("g-cap", "cap");
+    for (let i = 0; i < MAX_ENTITIES; i++) g.addEntity({ type: "Phrase", value: `v${i}`, properties: {} });
+    expect(() => g.addEntity({ type: "Phrase", value: "one-too-many", properties: {} })).toThrow(/entity limit exceeded \(10000\)/);
+    expect(g.entityCount()).toBe(MAX_ENTITIES);
+    const [first, second] = g.allEntities();
+    for (let i = 0; i < MAX_LINKS; i++) g.addLink({ from: first.id, to: second.id, properties: {} });
+    expect(() => g.addLink({ from: first.id, to: second.id, properties: {} })).toThrow(/link limit exceeded \(20000\)/);
+    expect(g.linkCount()).toBe(MAX_LINKS);
   });
 });

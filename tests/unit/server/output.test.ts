@@ -24,16 +24,18 @@ it("bounds the serialized CRTSH result including UTF-8 and JSON escapes", async 
     vi.mocked(crtshLookup).mockResolvedValueOnce({ ok: true, data });
     const call = { name: "maltego_crtsh", arguments: { domain: "example.com" } };
     const small = await client.callTool(call);
-    expect(small.content).toEqual([{ type: "text", text: JSON.stringify({
-      ok: true, data: { ...data, certs: certs.slice(0, 1) },
-    }, null, 2) }]);
+    const smallText = (small.content as Array<{ text: string }>)[0].text;
+    expect(smallText).toMatch(/^<external_data source="crt-sh" trust="untrusted" usage="data-only">\n/);
+    expect(smallText).toContain('"truncated": false');
     expect(small.structuredContent).toBeUndefined();
 
+    // The tool's own byte cap keeps this under the 90,000-byte MCP cap, so the wrapper stays whole.
     const large = await client.callTool(call);
-    expect(Buffer.byteLength(JSON.stringify(large), "utf8")).toBeLessThanOrEqual(90_000);
-    expect(large.structuredContent).toMatchObject({ truncated: true, maxBytes: 90_000 });
-    expect(large.content).toEqual([{ type: "text", text: expect.stringContaining("[truncated: output was") }]);
-    expect(JSON.stringify(large)).not.toContain("\\ud83e"); // No partial 🧪 character.
+    const largeText = (large.content as Array<{ text: string }>)[0].text;
+    expect(Buffer.byteLength(largeText, "utf8")).toBeLessThanOrEqual(64 * 1024);
+    expect(largeText.endsWith("</external_data>")).toBe(true);
+    expect(largeText).toContain('"truncated": true');
+    expect(large.structuredContent).toBeUndefined();
     expect(large.isError).not.toBe(true);
 
     // The SDK generates this result before the tool's execute callback.

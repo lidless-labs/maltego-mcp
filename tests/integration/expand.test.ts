@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { tmpdir } from "node:os";
 import { mkdtemp, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
+import { readMtgxFile } from "../../src/graph/reader.js";
 import { GraphRegistry } from "../../src/server/registry.js";
 import { createExpandDomainTool } from "../../src/tools/index.js";
 import { dnsLookup } from "../../src/lookups/dns.js";
@@ -50,7 +51,7 @@ describe("integration: expand_domain writes a real .mtgx", () => {
     const resultData = (result as any).details;
     const fstat = await stat(resultData.path);
     expect(fstat.size).toBeGreaterThan(100);
-    const g = reg.getOrThrow(resultData.graphId);
+    const g = await readMtgxFile(resultData.path, "g-restored");
     const values = g.allEntities().map((e) => e.value);
     expect(values).toContain("evil.example");
     expect(values).toContain("9.9.9.9");
@@ -68,7 +69,7 @@ describe("integration: expand_domain writes a real .mtgx", () => {
     const resultData = (result as any).details;
     const fstat = await stat(resultData.path);
     expect(fstat.size).toBeGreaterThan(100);
-    const g = reg.getOrThrow(resultData.graphId);
+    const g = await readMtgxFile(resultData.path, "g-restored");
     // domain + registrar Phrase + 1 nameserver + 2 IPs + 1 shared AS = 6 entities at minimum
     expect(g.entityCount()).toBeGreaterThanOrEqual(5);
     // verify only one AS entity exists despite two A records sharing the ASN

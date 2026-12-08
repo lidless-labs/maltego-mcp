@@ -15,6 +15,9 @@ export interface AddLinkInput {
   properties?: Record<string, string>;
 }
 
+export const MAX_ENTITIES = 10_000;
+export const MAX_LINKS = 20_000;
+
 export class Graph {
   readonly id: GraphId;
   name: string;
@@ -30,6 +33,7 @@ export class Graph {
   }
 
   addEntity(input: AddEntityInput): Entity {
+    if (this.entities.size >= MAX_ENTITIES) throw new Error(`entity limit exceeded (${MAX_ENTITIES})`);
     const type = normalizeEntityType(input.type);
     const key = `${type}::${input.value}`;
     if (this.entityKey.has(key)) {
@@ -62,6 +66,7 @@ export class Graph {
   }
 
   addLink(input: AddLinkInput): Link {
+    if (this.links.size >= MAX_LINKS) throw new Error(`link limit exceeded (${MAX_LINKS})`);
     if (!this.entities.has(input.from)) {
       throw new Error(`unknown entity on link.from: ${input.from}`);
     }

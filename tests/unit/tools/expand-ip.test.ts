@@ -22,13 +22,16 @@ describe("expand-ip tool", () => {
   afterEach(async () => { await rm(tmp, { recursive: true, force: true }); });
 
   it("builds and saves a graph from an IP", async () => {
+    const registry = new GraphRegistry();
     const tool = createExpandIpTool({
-      registry: new GraphRegistry(),
+      registry,
       config: resolveConfig({ pluginConfig: { outputDir: tmp, lookupTimeoutMs: 7777 } }),
     });
     const res = await tool.execute("t", { ip: "203.0.113.1", outputPath: join(tmp, "ip.mtgx") });
     expect(res.details.entityCount).toBeGreaterThanOrEqual(1);
     expect(res.details.path).toBe(join(tmp, "ip.mtgx"));
+    expect(registry.allIds()).toEqual([]);
+    expect(res.details).not.toHaveProperty("graphId");
     expect(vi.mocked(asnLookup)).toHaveBeenCalledWith("203.0.113.1", 7777);
   });
 

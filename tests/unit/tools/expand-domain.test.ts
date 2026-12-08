@@ -50,14 +50,17 @@ describe("expand-domain tool", () => {
   afterEach(async () => { await rm(tmp, { recursive: true, force: true }); });
 
   it("builds a graph with whois + DNS + ASN", async () => {
+    const registry = new GraphRegistry();
     const tool = createExpandDomainTool({
-      registry: new GraphRegistry(),
+      registry,
       config: resolveConfig({ pluginConfig: { outputDir: tmp, lookupTimeoutMs: 7777 } }),
     });
     const path = join(tmp, "d.mtgx");
     const res = await tool.execute("t", { domain: "example.com", outputPath: path });
     expect(res.details.entityCount).toBeGreaterThan(2);
     expect(res.details.linkCount).toBeGreaterThan(0);
+    expect(registry.allIds()).toEqual([]);
+    expect(res.details).not.toHaveProperty("graphId");
     expect(vi.mocked(whoisLookup)).toHaveBeenCalledWith("example.com", 7777);
     expect(vi.mocked(rdapLookup)).toHaveBeenCalledWith("example.com", 7777);
     expect(vi.mocked(dnsLookup)).toHaveBeenCalledWith("example.com", 7777);

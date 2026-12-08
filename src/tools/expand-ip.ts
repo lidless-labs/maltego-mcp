@@ -1,7 +1,7 @@
 import { Type, type Static } from "@sinclair/typebox";
 import { isIP } from "node:net";
 import { z } from "zod";
-import type { GraphRegistry } from "../server/registry.js";
+import { createDetachedGraph, type GraphRegistry } from "../server/registry.js";
 import type { MaltegoConfig } from "../config.js";
 import { asnLookup } from "../lookups/asn.js";
 import { confineToOutputDir } from "../server/paths.js";
@@ -33,7 +33,7 @@ export function createExpandIpTool(deps: ToolDeps) {
     parameters: Schema,
     execute: async (_id: string, raw: Record<string, unknown>) => {
       const input = raw as Input;
-      const g = deps.registry.create(`expand-ip-${input.ip}`);
+      const g = createDetachedGraph(`expand-ip-${input.ip}`);
       const ipType = isIP(input.ip) === 6 ? "IPv6Address" : "IPv4Address";
       const ipE = g.addEntity({ type: ipType, value: input.ip, properties: {} });
 
@@ -53,7 +53,7 @@ export function createExpandIpTool(deps: ToolDeps) {
 
       const outPath = confineToOutputDir(input.outputPath, deps.config.outputDir);
       await saveGraphFile(g, outPath, input.overwrite ?? false);
-      return jsonToolResult({ graphId: g.id, path: outPath, entityCount: g.entityCount(), linkCount: g.linkCount() });
+      return jsonToolResult({ path: outPath, entityCount: g.entityCount(), linkCount: g.linkCount() });
     },
   };
 }
