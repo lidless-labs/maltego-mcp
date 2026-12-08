@@ -103,6 +103,17 @@ function parseReferral(reply: string, current: ServerSpec): ServerSpec | undefin
   return { host, query: DEFAULT_QUERY };
 }
 
+// Invalid bytes decode to 3-byte replacement characters, so re-check the decoded size.
+function trimToBytes(text: string, maxBytes: number): string {
+  let end = text.length;
+  let bytes = Buffer.byteLength(text);
+  while (bytes > maxBytes) {
+    end = Math.max(0, Math.min(end - 1, Math.floor((end * maxBytes) / bytes)));
+    bytes = Buffer.byteLength(text.slice(0, end));
+  }
+  return end === text.length ? text : text.slice(0, end);
+}
+
 function readReply(socket: Duplex, payload: string): Promise<string> {
   return new Promise<string>((resolvePromise, reject) => {
     const chunks: Buffer[] = [];
@@ -112,7 +123,7 @@ function readReply(socket: Duplex, payload: string): Promise<string> {
       if (settled) return;
       settled = true;
       if (error) reject(error);
-      else resolvePromise(Buffer.concat(chunks, total).toString("utf8"));
+      else resolvePromise(trimToBytes(Buffer.concat(chunks, total).toString("utf8"), MAX_WHOIS_REPLY_BYTES));
     };
     socket.on("data", (chunk: Buffer | string) => {
       if (settled) return;
@@ -177,14 +188,22 @@ export function createWhoisClient(overrides: Partial<WhoisClientDependencies> = 
       if (addresses.length === 0 || addresses.some((a) => !addressCheck(a.address, a.family))) {
         throw new WhoisTargetError("whois server resolves to a non-public address");
       }
-      const socket = connectFn(addresses[0].address, addresses[0].family, WHOIS_PORT);
-      open.add(socket);
-      try {
-        return await readReply(socket, server.query.replace("$addr", query));
-      } finally {
-        socket.destroy();
-        open.delete(socket);
+      let lastError: unknown;
+      for (const { address, family } of addresses) {
+        if (expired) throw new LookupTimeoutError("whois lookup", timeoutMs);
+        const socket = connectFn(address, family, WHOIS_PORT);
+        open.add(socket);
+        try {
+          return await readReply(socket, server.query.replace("$addr", query));
+        } catch (err) {
+          // Try the next address that already passed the public-address check.
+          lastError = err;
+        } finally {
+          socket.destroy();
+          open.delete(socket);
+        }
       }
+      throw lastError;
     };
 
     const run = async (): Promise<string> => {

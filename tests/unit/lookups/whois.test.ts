@@ -239,6 +239,53 @@ describe("whoisLookup", () => {
     expect(result).toMatchObject({ ok: false, retriable: false });
   });
 
+  it.each([
+    ["an IPv6 loopback", "::1"],
+    ["an IPv6 link-local address", "fe80::1"],
+    ["an IPv4-mapped loopback", "::ffff:127.0.0.1"],
+    ["a unique-local address", "fd00::5"],
+  ])("does not follow a referral hostname that resolves to %s (real address check)", async (_name, resolved) => {
+    const connect = vi.fn((_address: string, _family: number, _port: number) => {
+      const socket = new Duplex({ read() {}, write(_c, _e, cb) { cb(); setImmediate(() => { socket.push("Registrar: Registry Reply\nWhois Server: v6.example\n"); socket.push(null); }); } });
+      return socket;
+    });
+    const client = createWhoisClient({
+      servers: SERVERS,
+      resolve: async (host: string) =>
+        host === "v6.example" ? [{ address: resolved, family: 6 }] : [{ address: "8.8.8.8", family: 4 }],
+      connect,
+    });
+
+    const result = await client("example.com");
+
+    expect(connect).toHaveBeenCalledTimes(1);
+    expect(result.ok && result.data.registrar).toBe("Registry Reply");
+  });
+
+  it("tries the next checked address when the first one fails to connect", async () => {
+    const { client, resolveHost, sockets } = harness((_w, address) =>
+      address === "192.0.2.10" ? { error: new Error("ENETUNREACH") } : { reply: "Registrar: Second Address\n" },
+    );
+    resolveHost.mockImplementation(async () => [
+      { address: "192.0.2.10", family: 4 },
+      { address: "192.0.2.99", family: 4 },
+    ]);
+
+    const result = await client("example.com");
+
+    expect(sockets.map((s) => s.address)).toEqual(["192.0.2.10", "192.0.2.99"]);
+    expect(result.ok && result.data.registrar).toBe("Second Address");
+  });
+
+  it("keeps the decoded reply within the cap when the peer sends invalid bytes", async () => {
+    const { client } = harness(() => ({ reply: Buffer.alloc(MAX_WHOIS_REPLY_BYTES * 2, 0xff) }));
+
+    const result = await client("example.com");
+
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(Buffer.byteLength(result.data.raw)).toBeLessThanOrEqual(MAX_WHOIS_REPLY_BYTES);
+  });
+
   it("returns an error for a TLD with no known server", async () => {
     const { client, connect } = harness(() => ({ reply: "x" }));
 
