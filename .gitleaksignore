@@ -1,0 +1,4 @@
+# Synthetic test fixture in tests/transforms/test_check_entropy.py. The test writes a
+# placeholder high-entropy string into a throwaway .mtz so the build-time entropy
+# scanner has something to refuse. It is not a real credential.
+315548c4b020ab4ff11862c38e75cb913220883a:tests/transforms/test_check_entropy.py:generic-api-key:35

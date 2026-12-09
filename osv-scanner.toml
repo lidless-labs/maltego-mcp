@@ -1,0 +1,47 @@
+# Accepted osv-scanner advisories. Each entry has a reason and expires so it gets revisited.
+# The CI job fails again on any listed advisory after its effectiveUntil date.
+
+[[IgnoredVulns]]
+id = "GHSA-3gg2-335m-rxc6"
+effectiveUntil = 2027-01-15
+reason = "Runtime dependency (hono 4.13.14). Fix is hono 4.13.16, a lockfile bump that this CI-only change does not make. Follow-up: refresh the lockfile."
+
+[[IgnoredVulns]]
+id = "GHSA-46wx-v44x-9hh2"
+effectiveUntil = 2027-01-15
+reason = "Runtime dependency (hono 4.13.14). Fix is hono 4.13.16, a lockfile bump that this CI-only change does not make. Follow-up: refresh the lockfile."
+
+[[IgnoredVulns]]
+id = "GHSA-4h7h-rv7c-7m2v"
+effectiveUntil = 2027-01-15
+reason = "Runtime dependency (hono 4.13.14). Fix is hono 4.13.16, a lockfile bump that this CI-only change does not make. Follow-up: refresh the lockfile."
+
+[[IgnoredVulns]]
+id = "GHSA-4m76-xfj5-7975"
+effectiveUntil = 2027-01-15
+reason = "Runtime dependency (hono 4.13.14). Fix is hono 4.13.16, a lockfile bump that this CI-only change does not make. Follow-up: refresh the lockfile."
+
+[[IgnoredVulns]]
+id = "GHSA-h7mg-cq63-vhpq"
+effectiveUntil = 2027-01-15
+reason = "Runtime dependency (hono 4.13.14). Fix is hono 4.13.16, a lockfile bump that this CI-only change does not make. Follow-up: refresh the lockfile."
+
+[[IgnoredVulns]]
+id = "GHSA-jpvv-r467-5p4w"
+effectiveUntil = 2027-01-15
+reason = "Runtime dependency (@hono/node-server 2.1.5). Fix is 2.1.6, a lockfile bump that this CI-only change does not make. Follow-up: refresh the lockfile."
+
+[[IgnoredVulns]]
+id = "GHSA-qv5m-9pm6-hqp3"
+effectiveUntil = 2027-01-15
+reason = "Runtime dependency (@hono/node-server 2.1.5). Fix is 2.1.6, a lockfile bump that this CI-only change does not make. Follow-up: refresh the lockfile."
+
+[[IgnoredVulns]]
+id = "GHSA-474x-hrwr-fgx4"
+effectiveUntil = 2027-01-15
+reason = "Runtime dependency (fast-xml-parser 5.8.0). Fix is 5.12.1, a lockfile bump that this CI-only change does not make. Follow-up: refresh the lockfile."
+
+[[IgnoredVulns]]
+id = "GHSA-7cfw-w2rf-f3jc"
+effectiveUntil = 2027-01-15
+reason = "Runtime dependency (fast-xml-parser 5.8.0). Fix is 5.12.1, a lockfile bump that this CI-only change does not make. Follow-up: refresh the lockfile."
