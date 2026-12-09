@@ -1,0 +1,12 @@
+# Accepted osv-scanner advisories for the Python transform requirements. osv-scanner reads this file
+# for lockfiles in this directory. Each entry has a reason and expires so it gets revisited.
+
+[[IgnoredVulns]]
+id = "GHSA-6q48-6c7w-9gw2"
+effectiveUntil = 2027-01-15
+reason = "Python transform dependency (certifi 2026.7.22). Fix is 2026.10.18, a requirements bump that this CI-only change does not make. Follow-up: refresh transforms/requirements*.txt."
+
+[[IgnoredVulns]]
+id = "GHSA-65pc-fj4g-8rjx"
+effectiveUntil = 2027-01-15
+reason = "Python transform dependency (idna 3.9.0). Fix is 3.15, a requirements bump that this CI-only change does not make. Follow-up: refresh transforms/requirements*.txt."
